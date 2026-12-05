@@ -12,6 +12,18 @@ class MatchList {
   ];
 
   readonly selectedMatch = signal<number | null>(null);
+  readonly selectedSeat = signal<string | null>(null);
+  readonly seats = [
+    { number: 'A12', status: 'Disponible', available: true },
+    { number: 'A13', status: 'Réservée', available: false },
+    { number: 'A14', status: 'Vendue', available: false },
+    { number: 'A15', status: 'Disponible', available: true },
+  ];
+
+  toggleSeats(matchId: number): void {
+    this.selectedMatch.set(this.selectedMatch() === matchId ? null : matchId);
+    this.selectedSeat.set(null);
+  }
 }
 
 bootstrapApplication(MatchList).catch(console.error);
