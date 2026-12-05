@@ -12,6 +12,8 @@ class MatchList {
   ];
 
   readonly selectedMatch = signal<number | null>(null);
+  readonly adminView = signal(false);
+  readonly closedMatches = signal<number[]>([]);
   readonly selectedSeat = signal<string | null>(null);
   readonly checkoutMatch = signal<(typeof this.matches)[number] | null>(null);
   readonly paymentResult = signal<'success' | 'refused' | null>(null);
@@ -26,6 +28,20 @@ class MatchList {
   toggleSeats(matchId: number): void {
     this.selectedMatch.set(this.selectedMatch() === matchId ? null : matchId);
     this.selectedSeat.set(null);
+  }
+
+  toggleSales(matchId: number): void {
+    if (this.closedMatches().includes(matchId)) {
+      this.closedMatches.update(ids => ids.filter(id => id !== matchId));
+      return;
+    }
+
+    this.closedMatches.update(ids => [...ids, matchId]);
+    if (this.selectedMatch() === matchId) {
+      this.returnFromCheckout();
+      this.selectedMatch.set(null);
+      this.selectedSeat.set(null);
+    }
   }
 
   returnFromCheckout(): void {
