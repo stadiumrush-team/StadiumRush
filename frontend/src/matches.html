@@ -1,0 +1,33 @@
+<header class="bg-dark text-white py-3">
+  <div class="container fw-bold fs-5">StadiumRush</div>
+</header>
+
+<main class="container py-5">
+  <h1 class="h2 mb-2">Matchs à venir</h1>
+  <p class="text-secondary mb-4">Matchs de démonstration</p>
+
+  <div class="row g-3">
+    @for (match of matches; track match.id) {
+      <div class="col-12 col-md-6">
+        <article class="card h-100">
+          <div class="card-body p-4">
+            <h2 class="h5 mb-3">{{ match.teams }}</h2>
+            <p class="mb-1">{{ match.date }}</p>
+            <p class="text-secondary mb-3">{{ match.stadium }}</p>
+            <p class="fw-semibold mb-3">À partir de {{ match.price }}</p>
+            <button type="button" class="btn btn-primary"
+              [attr.aria-expanded]="selectedMatch() === match.id"
+              (click)="selectedMatch.set(selectedMatch() === match.id ? null : match.id)">
+              Voir les places
+            </button>
+            @if (selectedMatch() === match.id) {
+              <p class="text-secondary mt-3 mb-0" role="status">
+                La sélection des places sera disponible dans une prochaine version.
+              </p>
+            }
+          </div>
+        </article>
+      </div>
+    }
+  </div>
+</main>
