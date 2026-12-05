@@ -3,6 +3,20 @@
 </header>
 
 <main class="container py-5">
+  @if (checkoutMatch(); as match) {
+    <h1 class="h2 mb-4">Récapitulatif de la commande</h1>
+    <div class="card" style="max-width: 32rem">
+      <div class="card-body p-4">
+        <h2 class="h5">{{ match.teams }}</h2>
+        <p class="text-secondary">{{ match.date }} · {{ match.stadium }}</p>
+        <p>Place : <strong>{{ selectedSeat() }}</strong></p>
+        <p class="mb-0">Total : <strong>{{ match.price }}</strong></p>
+      </div>
+    </div>
+    <button type="button" class="btn btn-outline-secondary mt-3" (click)="checkoutMatch.set(null)">
+      Retour aux places
+    </button>
+  } @else {
   <h1 class="h2 mb-2">Matchs à venir</h1>
   <p class="text-secondary mb-4">Matchs de démonstration</p>
 
@@ -36,6 +50,9 @@
                 </div>
                 @if (selectedSeat(); as seatNumber) {
                   <p class="mt-3 mb-0" role="status">Place sélectionnée : <strong>{{ seatNumber }}</strong></p>
+                  <button type="button" class="btn btn-primary mt-3" (click)="checkoutMatch.set(match)">
+                    Continuer
+                  </button>
                 }
               </section>
             }
@@ -44,4 +61,5 @@
       </div>
     }
   </div>
+  }
 </main>

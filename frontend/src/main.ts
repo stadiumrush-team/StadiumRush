@@ -13,6 +13,7 @@ class MatchList {
 
   readonly selectedMatch = signal<number | null>(null);
   readonly selectedSeat = signal<string | null>(null);
+  readonly checkoutMatch = signal<(typeof this.matches)[number] | null>(null);
   readonly seats = [
     { number: 'A12', status: 'Disponible', available: true },
     { number: 'A13', status: 'Réservée', available: false },
