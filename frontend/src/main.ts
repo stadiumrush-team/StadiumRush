@@ -15,6 +15,7 @@ class MatchList {
   readonly selectedSeat = signal<string | null>(null);
   readonly checkoutMatch = signal<(typeof this.matches)[number] | null>(null);
   readonly paymentResult = signal<'success' | 'refused' | null>(null);
+  readonly ticketNumber = signal<string | null>(null);
   readonly seats = [
     { number: 'A12', status: 'Disponible', available: true },
     { number: 'A13', status: 'Réservée', available: false },
@@ -33,7 +34,13 @@ class MatchList {
       this.selectedSeat.set(null);
     }
     this.paymentResult.set(null);
+    this.ticketNumber.set(null);
     this.checkoutMatch.set(null);
+  }
+
+  acceptPayment(): void {
+    this.ticketNumber.set(crypto.randomUUID());
+    this.paymentResult.set('success');
   }
 }
 

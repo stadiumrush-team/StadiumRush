@@ -17,7 +17,7 @@
       <h2 id="payment-title" class="h5">Paiement simulé</h2>
       @if (paymentResult() !== 'success') {
         <div class="d-flex flex-wrap gap-2 mb-3">
-          <button type="button" class="btn btn-primary" (click)="paymentResult.set('success')">
+          <button type="button" class="btn btn-primary" (click)="acceptPayment()">
             Simuler un paiement réussi
           </button>
           <button type="button" class="btn btn-outline-secondary" (click)="paymentResult.set('refused')">
@@ -31,6 +31,15 @@
         <p class="alert alert-danger" role="status">Paiement simulé refusé. Vous pouvez réessayer.</p>
       }
     </section>
+    @if (ticketNumber(); as number) {
+      <section class="card mt-3" style="max-width: 32rem" aria-labelledby="ticket-title">
+        <div class="card-body">
+          <h2 id="ticket-title" class="h5">Billet de démonstration</h2>
+          <p class="mb-1">{{ match.teams }} · Place {{ selectedSeat() }}</p>
+          <p class="mb-0 text-break">Numéro : <strong>{{ number }}</strong></p>
+        </div>
+      </section>
+    }
     <button type="button" class="btn btn-outline-secondary mt-3" (click)="returnFromCheckout()">
       {{ paymentResult() === 'success' ? 'Retour aux matchs' : 'Retour aux places' }}
     </button>
