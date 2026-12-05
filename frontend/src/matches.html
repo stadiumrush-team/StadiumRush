@@ -13,8 +13,26 @@
         <p class="mb-0">Total : <strong>{{ match.price }}</strong></p>
       </div>
     </div>
-    <button type="button" class="btn btn-outline-secondary mt-3" (click)="checkoutMatch.set(null)">
-      Retour aux places
+    <section class="mt-4" aria-labelledby="payment-title">
+      <h2 id="payment-title" class="h5">Paiement simulé</h2>
+      @if (paymentResult() !== 'success') {
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <button type="button" class="btn btn-primary" (click)="paymentResult.set('success')">
+            Simuler un paiement réussi
+          </button>
+          <button type="button" class="btn btn-outline-secondary" (click)="paymentResult.set('refused')">
+            Simuler un refus
+          </button>
+        </div>
+      }
+      @if (paymentResult() === 'success') {
+        <p class="alert alert-success" role="status">Paiement simulé accepté.</p>
+      } @else if (paymentResult() === 'refused') {
+        <p class="alert alert-danger" role="status">Paiement simulé refusé. Vous pouvez réessayer.</p>
+      }
+    </section>
+    <button type="button" class="btn btn-outline-secondary mt-3" (click)="returnFromCheckout()">
+      {{ paymentResult() === 'success' ? 'Retour aux matchs' : 'Retour aux places' }}
     </button>
   } @else {
   <h1 class="h2 mb-2">Matchs à venir</h1>

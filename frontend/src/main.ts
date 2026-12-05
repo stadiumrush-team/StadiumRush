@@ -14,6 +14,7 @@ class MatchList {
   readonly selectedMatch = signal<number | null>(null);
   readonly selectedSeat = signal<string | null>(null);
   readonly checkoutMatch = signal<(typeof this.matches)[number] | null>(null);
+  readonly paymentResult = signal<'success' | 'refused' | null>(null);
   readonly seats = [
     { number: 'A12', status: 'Disponible', available: true },
     { number: 'A13', status: 'Réservée', available: false },
@@ -24,6 +25,15 @@ class MatchList {
   toggleSeats(matchId: number): void {
     this.selectedMatch.set(this.selectedMatch() === matchId ? null : matchId);
     this.selectedSeat.set(null);
+  }
+
+  returnFromCheckout(): void {
+    if (this.paymentResult() === 'success') {
+      this.selectedMatch.set(null);
+      this.selectedSeat.set(null);
+    }
+    this.paymentResult.set(null);
+    this.checkoutMatch.set(null);
   }
 }
 
