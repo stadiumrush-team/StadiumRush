@@ -1,17 +1,33 @@
 <header class="bg-dark text-white py-3">
-  <div class="container d-flex align-items-center justify-content-between gap-3">
+  <div class="container d-flex flex-wrap align-items-center justify-content-between gap-3">
     <span class="fw-bold fs-5">StadiumRush</span>
     <nav class="d-flex gap-2" aria-label="Vues de démonstration">
-      <button type="button" class="btn btn-outline-light btn-sm" [class.active]="!adminView()"
-        [attr.aria-pressed]="!adminView()" (click)="adminView.set(false)">Client</button>
-      <button type="button" class="btn btn-outline-light btn-sm" [class.active]="adminView()"
-        [attr.aria-pressed]="adminView()" (click)="adminView.set(true)">Admin</button>
+      <button type="button" class="btn btn-outline-light btn-sm" [class.active]="view() === 'matches'"
+        [attr.aria-pressed]="view() === 'matches'" (click)="view.set('matches')">Client</button>
+      <button type="button" class="btn btn-outline-light btn-sm" [class.active]="view() === 'tickets'"
+        [attr.aria-pressed]="view() === 'tickets'" (click)="showTickets()">Mes billets</button>
+      <button type="button" class="btn btn-outline-light btn-sm" [class.active]="view() === 'admin'"
+        [attr.aria-pressed]="view() === 'admin'" (click)="view.set('admin')">Admin</button>
     </nav>
   </div>
 </header>
 
 <main class="container py-5">
-  @if (adminView()) {
+  @if (view() === 'tickets') {
+    <h1 class="h2 mb-4">Mes billets</h1>
+    <div class="list-group">
+      @for (ticket of demoTickets(); track ticket.number) {
+        <article class="list-group-item p-3">
+          <h2 class="h6 mb-2">{{ ticket.match.teams }}</h2>
+          <p class="mb-1">{{ ticket.match.date }} · {{ ticket.match.stadium }}</p>
+          <p class="mb-1">Place {{ ticket.seat }} · {{ formatPrice(ticket.match.price) }}</p>
+          <p class="small text-break mb-0">Numéro : {{ ticket.number }}</p>
+        </article>
+      } @empty {
+        <p class="text-secondary">Vous n’avez pas encore de billet.</p>
+      }
+    </div>
+  } @else if (view() === 'admin') {
     <h1 class="h2 mb-2">Gestion des ventes</h1>
     <p class="text-secondary mb-4">Administration de démonstration</p>
     <form class="row g-3 mb-4" (submit)="addMatch($event, teams.value, date.value, stadium.value, price.value)">

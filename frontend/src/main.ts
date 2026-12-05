@@ -26,7 +26,7 @@ class MatchList {
   ]);
 
   readonly selectedMatch = signal<number | null>(null);
-  readonly adminView = signal(false);
+  readonly view = signal<'matches' | 'tickets' | 'admin'>('matches');
   readonly closedMatches = signal<number[]>([]);
   readonly selectedSeat = signal<string | null>(null);
   readonly checkoutMatch = signal<Match | null>(null);
@@ -86,6 +86,11 @@ class MatchList {
     this.paymentResult.set(null);
     this.ticketNumber.set(null);
     this.checkoutMatch.set(null);
+  }
+
+  showTickets(): void {
+    if (this.paymentResult() === 'success') this.returnFromCheckout();
+    this.view.set('tickets');
   }
 
   acceptPayment(): void {
