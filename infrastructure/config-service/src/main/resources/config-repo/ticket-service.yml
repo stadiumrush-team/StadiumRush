@@ -1,0 +1,9 @@
+server:
+  port: 8085
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:5432/ticket_db
+  kafka:
+    consumer:
+      group-id: ticket-service

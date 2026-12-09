@@ -1,0 +1,15 @@
+server:
+  port: 8084
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:5432/payment_db
+  kafka:
+    consumer:
+      group-id: payment-service
+
+stadiumrush:
+  payment:
+    # SUCCESS, REFUSAL or SLOW_RESPONSE. Admins can change it at runtime.
+    default-scenario: SUCCESS
+    slow-response-delay: 6s
