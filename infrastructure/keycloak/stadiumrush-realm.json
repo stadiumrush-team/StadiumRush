@@ -54,7 +54,7 @@
       "email": "client@stadiumrush.local",
       "emailVerified": true,
       "firstName": "Sara",
-      "lastName": "Client",
+      "lastName": "Bennani",
       "credentials": [
         {
           "type": "password",
@@ -72,11 +72,101 @@
       "email": "client2@stadiumrush.local",
       "emailVerified": true,
       "firstName": "Karim",
-      "lastName": "Client",
+      "lastName": "Ouazzani",
       "credentials": [
         {
           "type": "password",
           "value": "client2",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CLIENT"
+      ]
+    },
+    {
+      "username": "yassine",
+      "enabled": true,
+      "email": "yassine@stadiumrush.local",
+      "emailVerified": true,
+      "firstName": "Yassine",
+      "lastName": "El Amrani",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "yassine",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CLIENT"
+      ]
+    },
+    {
+      "username": "salma",
+      "enabled": true,
+      "email": "salma@stadiumrush.local",
+      "emailVerified": true,
+      "firstName": "Salma",
+      "lastName": "Idrissi",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "salma",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CLIENT"
+      ]
+    },
+    {
+      "username": "mehdi",
+      "enabled": true,
+      "email": "mehdi@stadiumrush.local",
+      "emailVerified": true,
+      "firstName": "Mehdi",
+      "lastName": "Tazi",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "mehdi",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CLIENT"
+      ]
+    },
+    {
+      "username": "imane",
+      "enabled": true,
+      "email": "imane@stadiumrush.local",
+      "emailVerified": true,
+      "firstName": "Imane",
+      "lastName": "Chraibi",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "imane",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CLIENT"
+      ]
+    },
+    {
+      "username": "othmane",
+      "enabled": true,
+      "email": "othmane@stadiumrush.local",
+      "emailVerified": true,
+      "firstName": "Othmane",
+      "lastName": "Alaoui",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "othmane",
           "temporary": false
         }
       ],

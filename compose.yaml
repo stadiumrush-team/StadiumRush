@@ -91,6 +91,7 @@ services:
     environment:
       <<: *business-env
       SERVICE_HOSTNAME: match-service
+      DEMO_DATA: ${DEMO_DATA:-true}
     ports:
       - "127.0.0.1:8081:8081"
 
@@ -165,6 +166,27 @@ services:
       MAIL_PORT: 1025
     ports:
       - "127.0.0.1:8086:8086"
+
+  # Runs once: books, pays and refuses a few seats through the Gateway so that every service has demo data.
+  # Set DEMO_DATA=false in .env to start with empty databases (Match Service and this seeder both skip).
+  demo-seeder:
+    image: python:3.13-alpine
+    command: ["sh", "-c", "[ \"$${DEMO_DATA:-true}\" = true ] && python /demo/seed_bookings.py || echo 'Données de démo désactivées'"]
+    environment:
+      DEMO_DATA: ${DEMO_DATA:-true}
+      GATEWAY_URL: http://api-gateway:8080
+      KEYCLOAK_URL: http://keycloak:8080
+    volumes:
+      - ./infrastructure/demo:/demo:ro
+    depends_on:
+      - api-gateway
+      - match-service
+      - seat-service
+      - booking-service
+      - payment-service
+      - ticket-service
+      - notification-service
+    restart: "no"
 
   postgres:
     image: postgres:17.12
