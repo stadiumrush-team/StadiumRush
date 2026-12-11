@@ -13,7 +13,6 @@
     <properties>
         <java.version>21</java.version>
         <spring-cloud.version>2025.1.5</spring-cloud.version>
-        <springdoc.version>3.2.1</springdoc.version>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -24,28 +23,11 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
-            <dependency>
-                <groupId>com.stadiumrush</groupId>
-                <artifactId>stadiumrush-common</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.springdoc</groupId>
-                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-                <version>${springdoc.version}</version>
-            </dependency>
         </dependencies>
     </dependencyManagement>
     <modules>
         <module>infrastructure/config-service</module>
         <module>infrastructure/discovery-service</module>
         <module>infrastructure/api-gateway</module>
-        <module>services/common</module>
-        <module>services/match-service</module>
-        <module>services/seat-service</module>
-        <module>services/booking-service</module>
-        <module>services/payment-service</module>
-        <module>services/ticket-service</module>
-        <module>services/notification-service</module>
     </modules>
 </project>
