@@ -1,6 +1,6 @@
 # StadiumRush infrastructure
 
-Copy `.env.example` to `.env`, then run `docker compose up --build` from the repository root.
+Run `docker compose up --build` from the repository root.
 
 | Service | Local port | Check |
 |---|---:|---|
@@ -14,6 +14,6 @@ Docker Compose uses the service names as network hostnames. For example, Gateway
 
 Config Server uses the YAML files bundled under its `config-repo` resource directory. Update those files and rebuild the Config Server image to apply changes. The files contain shared development settings.
 
-Eureka lists services that actually register. Config Server, Gateway and the six business services register once running. Gateway routes the public paths of each business service through Eureka (`lb://`); see `config-repo/api-gateway.yml`. It checks the Keycloak JWT before routing.
+Eureka lists services that actually register. Config Server and Gateway register once running. Gateway has no business routes yet.
 
-For a build without Docker, run `mvn -B -ntp verify` from the root. Start the packaged JARs in this order in separate terminals: Config Server, Discovery, the business services, Gateway. Defaults use localhost. The root README lists the business services, the Keycloak accounts and a walkthrough.
+For a build without Docker, run `mvn -B -ntp verify` from the root. Start the packaged JARs in this order in separate terminals: Config Server, Discovery, Gateway. Defaults use localhost.

@@ -1,24 +1,3 @@
-# Shared settings of the six business services.
-x-business-service: &business-service
-  environment: &business-env
-    CONFIG_SERVER_URL: http://config-service:8888
-    EUREKA_URL: http://discovery-service:8761/eureka/
-    POSTGRES_HOST: postgres
-    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD (see .env.example)}
-    KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-    KEYCLOAK_URL: http://keycloak:8080
-  depends_on: &business-deps
-    config-service:
-      condition: service_healthy
-    discovery-service:
-      condition: service_healthy
-    postgres:
-      condition: service_healthy
-    kafka:
-      condition: service_healthy
-    keycloak:
-      condition: service_started
-
 services:
   config-service:
     image: config-service:local
@@ -71,7 +50,6 @@ services:
       CONFIG_SERVER_URL: http://config-service:8888
       SERVICE_HOSTNAME: api-gateway
       EUREKA_URL: http://discovery-service:8761/eureka/
-      KEYCLOAK_URL: http://keycloak:8080
     depends_on:
       config-service:
         condition: service_healthy
@@ -80,151 +58,27 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
 
-  match-service:
-    <<: *business-service
-    image: match-service:local
-    build:
-      context: .
-      dockerfile: infrastructure/Dockerfile
-      args:
-        SERVICE: match-service
-    environment:
-      <<: *business-env
-      SERVICE_HOSTNAME: match-service
-    ports:
-      - "127.0.0.1:8081:8081"
-
-  seat-service:
-    <<: *business-service
-    image: seat-service:local
-    build:
-      context: .
-      dockerfile: infrastructure/Dockerfile
-      args:
-        SERVICE: seat-service
-    environment:
-      <<: *business-env
-      SERVICE_HOSTNAME: seat-service
-    ports:
-      - "127.0.0.1:8082:8082"
-
-  booking-service:
-    <<: *business-service
-    image: booking-service:local
-    build:
-      context: .
-      dockerfile: infrastructure/Dockerfile
-      args:
-        SERVICE: booking-service
-    environment:
-      <<: *business-env
-      SERVICE_HOSTNAME: booking-service
-    ports:
-      - "127.0.0.1:8083:8083"
-
-  payment-service:
-    <<: *business-service
-    image: payment-service:local
-    build:
-      context: .
-      dockerfile: infrastructure/Dockerfile
-      args:
-        SERVICE: payment-service
-    environment:
-      <<: *business-env
-      SERVICE_HOSTNAME: payment-service
-    ports:
-      - "127.0.0.1:8084:8084"
-
-  ticket-service:
-    <<: *business-service
-    image: ticket-service:local
-    build:
-      context: .
-      dockerfile: infrastructure/Dockerfile
-      args:
-        SERVICE: ticket-service
-    environment:
-      <<: *business-env
-      SERVICE_HOSTNAME: ticket-service
-    ports:
-      - "127.0.0.1:8085:8085"
-
-  notification-service:
-    <<: *business-service
-    image: notification-service:local
-    build:
-      context: .
-      dockerfile: infrastructure/Dockerfile
-      args:
-        SERVICE: notification-service
-    environment:
-      <<: *business-env
-      SERVICE_HOSTNAME: notification-service
-      MAIL_HOST: mailhog
-      MAIL_PORT: 1025
-    ports:
-      - "127.0.0.1:8086:8086"
-
-  postgres:
-    image: postgres:17.12
-    environment:
-      POSTGRES_DB: stadiumrush
-      POSTGRES_USER: stadiumrush
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD (see .env.example)}
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-      - ./infrastructure/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
-    ports:
-      - "127.0.0.1:5432:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U stadiumrush -d stadiumrush"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
-  kafka:
-    image: apache/kafka:4.2.2
-    environment:
-      KAFKA_NODE_ID: 1
-      KAFKA_PROCESS_ROLES: broker,controller
-      # PLAINTEXT for containers, EXTERNAL for a service started from the IDE (localhost:9094).
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
-      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-    ports:
-      - "127.0.0.1:9094:9094"
-    healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
-      interval: 10s
-      timeout: 10s
-      retries: 20
-
-  keycloak:
-    image: keycloak/keycloak:26.8.2
-    command: ["start-dev", "--import-realm"]
-    environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
-      # Tokens always carry the browser-facing issuer, even when fetched from inside Docker.
-      KC_HOSTNAME: http://localhost:8180
-      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
-    volumes:
-      - ./infrastructure/keycloak/stadiumrush-realm.json:/opt/keycloak/data/import/stadiumrush-realm.json:ro
-    ports:
-      - "127.0.0.1:8180:8080"
-
-  mailhog:
-    image: mailhog/mailhog:v1.0.1
-    ports:
-      - "127.0.0.1:8025:8025"
-      - "127.0.0.1:1025:1025"
-
+  # kafka:
+  #   image: apache/kafka:4.2.2
+  #   environment:
+  #     KAFKA_NODE_ID: 1
+  #     KAFKA_PROCESS_ROLES: broker,controller
+  #     KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+  #     KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+  #     KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+  #     KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+  #     KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+  #     KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+  #     KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+  #     KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+  #
+  # postgres:
+  #   image: postgres:17.12
+  #   environment:
+  #     POSTGRES_DB: stadiumrush
+  #     POSTGRES_USER: stadiumrush
+  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+  #
   # pgadmin:
   #   image: dpage/pgadmin4
   #   environment:
@@ -234,6 +88,3 @@ services:
   #     - "127.0.0.1:5050:80"
   #   depends_on:
   #     - postgres
-
-volumes:
-  postgres-data:

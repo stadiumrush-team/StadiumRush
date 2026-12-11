@@ -1,43 +1,6 @@
-# Settings shared by every application that reads Config Server.
 eureka:
   instance:
     hostname: ${SERVICE_HOSTNAME:localhost}
   client:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
-
-spring:
-  # Keycloak checks the JWT. The JWK set URL is reachable from the services, inside Docker or on localhost.
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          jwk-set-uri: ${KEYCLOAK_URL:http://localhost:8180}/realms/stadiumrush/protocol/openid-connect/certs
-  # Business services only: each one has its own PostgreSQL database (URL in its own file).
-  datasource:
-    username: ${POSTGRES_USER:stadiumrush}
-    password: ${POSTGRES_PASSWORD}
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: update
-  kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9094}
-    producer:
-      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
-    consumer:
-      auto-offset-reset: earliest
-      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
-      properties:
-        "[spring.deserializer.value.delegate.class]": org.springframework.kafka.support.serializer.JacksonJsonDeserializer
-        "[spring.json.trusted.packages]": com.stadiumrush.common.events
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info
-
-springdoc:
-  swagger-ui:
-    path: /swagger-ui.html
