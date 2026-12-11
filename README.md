@@ -11,13 +11,7 @@ cp .env.example .env          # mots de passe de développement
 docker compose up --build     # le premier build télécharge les dépendances Maven
 ```
 
-### Données de démo
-
-Au premier démarrage, la base se remplit toute seule (mettre `DEMO_DATA=false` dans `.env` pour partir de bases vides) :
-
-- **Match Service** charge 6 vrais stades (Mohammed V, Prince Moulay Abdellah, Ibn Batouta, Grand Stade de Marrakech, Adrar, Complexe sportif de Fès) avec leurs tribunes, et 12 matchs de Botola Pro datés autour d'aujourd'hui : 2 terminés, 2 ventes fermées, 6 en vente (dont le derby Raja CA - Wydad AC) et 2 brouillons. Les tarifs vont de 30 MAD (virage) à 500 MAD (tribune présidentielle du derby). Les tribunes gardent peu de places (150 à 280 par match) pour que le plan reste lisible.
-- **Seat Service** reçoit l'événement « match créé » et prépare les places de chaque match.
-- **demo-seeder** (`infrastructure/demo/seed_bookings.py`) rejoue ensuite le vrai parcours via la Gateway avec les comptes de démo : 12 réservations payées (donc 12 billets et 12 emails dans MailHog), 1 paiement refusé et 1 place bloquée sans paiement, qui expire après 5 minutes. Il ne fait rien si des réservations existent déjà. Hors Docker : `python3 infrastructure/demo/seed_bookings.py`.
+Au premier démarrage, Match Service charge des données de démo : 2 stades, 3 matchs dont 2 en vente, et leurs tarifs. Seat Service reçoit l'événement « match créé » et prépare les places (272 au total).
 
 | Composant | URL locale | Rôle |
 |---|---|---|
@@ -50,7 +44,6 @@ Le realm `stadiumrush` est importé au démarrage depuis `infrastructure/keycloa
 |---|---|---|
 | `client` | `client` | CLIENT |
 | `client2` | `client2` | CLIENT (pour tester les conflits) |
-| `yassine`, `salma`, `mehdi`, `imane`, `othmane` | identique au nom | CLIENT (clients de démo) |
 | `admin` | `admin` | ADMIN, CLIENT |
 
 ## Essayer le parcours complet
