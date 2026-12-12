@@ -29,5 +29,6 @@
         <module>infrastructure/config-service</module>
         <module>infrastructure/discovery-service</module>
         <module>infrastructure/api-gateway</module>
+        <module>services/match-service</module>
     </modules>
 </project>
