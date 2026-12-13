@@ -9,3 +9,8 @@ spring:
           discovery:
             locator:
               enabled: false
+          routes:
+            - id: match-service
+              uri: lb://match-service
+              predicates:
+                - Path=/matches/**
