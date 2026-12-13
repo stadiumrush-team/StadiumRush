@@ -1,0 +1,12 @@
+server:
+  port: 8081
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:5432/match_db
+    username: stadiumrush
+    password: ${POSTGRES_PASSWORD:stadiumrush}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
