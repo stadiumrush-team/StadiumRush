@@ -3,9 +3,13 @@ package com.stadiumrush.seat.domain;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -43,6 +47,38 @@ public class SeatService {
         return matchSeatRepository.saveAll(seats);
     }
 
+    // Consulter le plan d'un match : toutes ses places triées par section, rang et numéro
+    @Transactional(readOnly = true)
+    public List<MatchSeat> getPlan(Long matchId) {
+        List<MatchSeat> seats = matchSeatRepository.findByMatchIdOrderBySectionCodeAscRowLabelAscSeatNumberAsc(matchId);
+        if (seats.isEmpty()) {
+            throw new IllegalArgumentException("Aucune place préparée pour le match " + matchId);
+        }
+        return seats;
+    }
+
+    // Consulter l'occupation d'un match : places disponibles, bloquées et vendues, au total et par section
+    @Transactional(readOnly = true)
+    public Occupancy getOccupancy(Long matchId) {
+        LocalDateTime now = LocalDateTime.now();
+        Map<SeatStatus, Long> total = emptyCounts();
+        Map<String, Map<SeatStatus, Long>> bySection = new LinkedHashMap<>();
+        for (MatchSeat seat : getPlan(matchId)) {
+            SeatStatus status = seat.statusAt(now);
+            total.merge(status, 1L, Long::sum);
+            bySection.computeIfAbsent(seat.getSectionCode(), code -> emptyCounts()).merge(status, 1L, Long::sum);
+        }
+        return new Occupancy(total, bySection);
+    }
+
+    private static Map<SeatStatus, Long> emptyCounts() {
+        Map<SeatStatus, Long> counts = new EnumMap<>(SeatStatus.class);
+        for (SeatStatus status : SeatStatus.values()) {
+            counts.put(status, 0L);
+        }
+        return counts;
+    }
+
     // Vérifier si les places d'un match sont déjà préparées
     @Transactional(readOnly = true)
     public boolean isPrepared(Long matchId) {
@@ -58,6 +94,10 @@ public class SeatService {
             n = n / 26 - 1;
         } while (n >= 0);
         return label.toString();
+    }
+
+    // Nombre de places par état, au total et par section
+    public record Occupancy(Map<SeatStatus, Long> total, Map<String, Map<SeatStatus, Long>> bySection) {
     }
 
     // Une section du stade : son code, son nombre de rangs et de places par rang

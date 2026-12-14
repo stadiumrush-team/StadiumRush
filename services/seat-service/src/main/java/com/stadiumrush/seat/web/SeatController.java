@@ -1,10 +1,13 @@
 package com.stadiumrush.seat.web;
 
 import com.stadiumrush.seat.domain.SeatService;
+import com.stadiumrush.seat.web.SeatDtos.OccupancyResponse;
 import com.stadiumrush.seat.web.SeatDtos.PrepareSeatsRequest;
 import com.stadiumrush.seat.web.SeatDtos.PrepareSeatsResponse;
+import com.stadiumrush.seat.web.SeatDtos.SeatPlanResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -22,6 +25,15 @@ public class SeatController {
         this.service = service;
     }
 
+    // ===== Client =====
+
+    // Consulter le plan d'un match : sections, places numérotées et état de chaque place
+    // Pour actualiser le plan, le client rappelle cet endpoint
+    @GetMapping("/matches/{matchId}")
+    public SeatPlanResponse plan(@PathVariable Long matchId) {
+        return SeatPlanResponse.from(matchId, service.getPlan(matchId));
+    }
+
     // ===== Administrateur =====
 
     // Préparer les places d'un match
@@ -30,5 +42,11 @@ public class SeatController {
     public PrepareSeatsResponse prepare(@PathVariable Long matchId, @Valid @RequestBody PrepareSeatsRequest request) {
         int created = service.prepareSeats(matchId, request.toLayout()).size();
         return new PrepareSeatsResponse(matchId, created);
+    }
+
+    // Consulter l'occupation d'un match : places disponibles, bloquées et vendues
+    @GetMapping("/matches/{matchId}/occupancy")
+    public OccupancyResponse occupancy(@PathVariable Long matchId) {
+        return OccupancyResponse.from(matchId, service.getOccupancy(matchId));
     }
 }

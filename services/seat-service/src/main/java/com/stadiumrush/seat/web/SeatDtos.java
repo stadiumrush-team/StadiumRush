@@ -1,12 +1,19 @@
 package com.stadiumrush.seat.web;
 
+import com.stadiumrush.seat.domain.MatchSeat;
+import com.stadiumrush.seat.domain.SeatService.Occupancy;
 import com.stadiumrush.seat.domain.SeatService.SectionLayout;
+import com.stadiumrush.seat.domain.SeatStatus;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Positive;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class SeatDtos {
 
@@ -35,5 +42,65 @@ public final class SeatDtos {
     public record PrepareSeatsResponse(
             Long matchId,
             int createdSeats) {
+    }
+
+    // Une place telle que le client la voit (sans la réservation qui la bloque)
+    public record SeatResponse(
+            Long id,
+            String rowLabel,
+            int seatNumber,
+            String label,
+            SeatStatus status) {
+
+        public static SeatResponse from(MatchSeat seat, LocalDateTime now) {
+            return new SeatResponse(
+                    seat.getId(),
+                    seat.getRowLabel(),
+                    seat.getSeatNumber(),
+                    seat.getLabel(),
+                    seat.statusAt(now));
+        }
+    }
+
+    // Une section du plan avec ses places
+    public record SectionPlanResponse(
+            String sectionCode,
+            List<SeatResponse> seats) {
+    }
+
+    // Ce que l'API renvoie pour le plan d'un match
+    public record SeatPlanResponse(
+            Long matchId,
+            List<SectionPlanResponse> sections) {
+
+        public static SeatPlanResponse from(Long matchId, List<MatchSeat> seats) {
+            LocalDateTime now = LocalDateTime.now();
+            Map<String, List<SeatResponse>> bySection = new LinkedHashMap<>();
+            for (MatchSeat seat : seats) {
+                bySection.computeIfAbsent(seat.getSectionCode(), code -> new ArrayList<>())
+                        .add(SeatResponse.from(seat, now));
+            }
+            return new SeatPlanResponse(matchId, bySection.entrySet().stream()
+                    .map(e -> new SectionPlanResponse(e.getKey(), e.getValue()))
+                    .toList());
+        }
+    }
+
+    // Ce que l'API renvoie pour l'occupation d'un match
+    public record OccupancyResponse(
+            Long matchId,
+            long available,
+            long locked,
+            long sold,
+            Map<String, Map<SeatStatus, Long>> bySection) {
+
+        public static OccupancyResponse from(Long matchId, Occupancy occupancy) {
+            return new OccupancyResponse(
+                    matchId,
+                    occupancy.total().get(SeatStatus.AVAILABLE),
+                    occupancy.total().get(SeatStatus.LOCKED),
+                    occupancy.total().get(SeatStatus.SOLD),
+                    occupancy.bySection());
+        }
     }
 }
