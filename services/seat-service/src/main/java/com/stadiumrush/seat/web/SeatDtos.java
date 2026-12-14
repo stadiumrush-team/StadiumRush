@@ -7,6 +7,7 @@ import com.stadiumrush.seat.domain.SeatStatus;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
 import java.time.LocalDateTime;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 public final class SeatDtos {
 
@@ -101,6 +103,43 @@ public final class SeatDtos {
                     occupancy.total().get(SeatStatus.LOCKED),
                     occupancy.total().get(SeatStatus.SOLD),
                     occupancy.bySection());
+        }
+    }
+
+    // Ce que le Booking Service envoie pour bloquer une place
+    public record LockSeatRequest(
+            @NotNull Long matchId,
+            @NotNull UUID reservationId) {
+    }
+
+    // Ce que le Booking Service envoie pour confirmer ou libérer une place
+    public record ReservationRequest(
+            @NotNull UUID reservationId) {
+    }
+
+    // Une place telle que les autres services la voient
+    public record SeatDetailResponse(
+            Long id,
+            Long matchId,
+            String sectionCode,
+            String rowLabel,
+            int seatNumber,
+            String label,
+            SeatStatus status,
+            UUID reservationId,
+            LocalDateTime lockExpiresAt) {
+
+        public static SeatDetailResponse from(MatchSeat seat) {
+            return new SeatDetailResponse(
+                    seat.getId(),
+                    seat.getMatchId(),
+                    seat.getSectionCode(),
+                    seat.getRowLabel(),
+                    seat.getSeatNumber(),
+                    seat.getLabel(),
+                    seat.statusAt(LocalDateTime.now()),
+                    seat.getReservationId(),
+                    seat.getLockExpiresAt());
         }
     }
 }

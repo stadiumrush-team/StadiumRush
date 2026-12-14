@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,7 +24,8 @@ class SeatServiceTest {
     void setUp() {
         repository = mock(MatchSeatRepository.class);
         when(repository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
-        service = new SeatService(repository);
+        service = new SeatService(repository, 5);
+        when(repository.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test
@@ -85,5 +87,91 @@ class SeatServiceTest {
     @Test
     void planOfMatchWithoutSeatsIsNotFound() {
         assertThatThrownBy(() -> service.getPlan(3L)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private MatchSeat seat(Long id) {
+        MatchSeat seat = new MatchSeat();
+        seat.setId(id);
+        seat.setMatchId(1L);
+        seat.setSectionCode("A");
+        seat.setRowLabel("A");
+        seat.setSeatNumber(1);
+        when(repository.findById(id)).thenReturn(Optional.of(seat));
+        return seat;
+    }
+
+    @Test
+    void lockAvailableSeatForFiveMinutes() {
+        seat(10L);
+        UUID reservation = UUID.randomUUID();
+
+        MatchSeat locked = service.lockSeat(10L, 1L, reservation);
+
+        assertThat(locked.getStatus()).isEqualTo(SeatStatus.LOCKED);
+        assertThat(locked.getReservationId()).isEqualTo(reservation);
+        assertThat(locked.getLockExpiresAt()).isBetween(
+                LocalDateTime.now().plusMinutes(4), LocalDateTime.now().plusMinutes(5));
+    }
+
+    @Test
+    void lockSeatHeldByAnotherReservationIsRefused() {
+        seat(11L);
+        service.lockSeat(11L, 1L, UUID.randomUUID());
+
+        assertThatThrownBy(() -> service.lockSeat(11L, 1L, UUID.randomUUID()))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void lockSeatOfAnotherMatchIsRefused() {
+        seat(12L);
+
+        assertThatThrownBy(() -> service.lockSeat(12L, 99L, UUID.randomUUID()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void lockSeatWhoseLockExpiredSucceeds() {
+        MatchSeat seat = seat(13L);
+        seat.setStatus(SeatStatus.LOCKED);
+        seat.setReservationId(UUID.randomUUID());
+        seat.setLockExpiresAt(LocalDateTime.now().minusSeconds(1));
+        UUID reservation = UUID.randomUUID();
+
+        assertThat(service.lockSeat(13L, 1L, reservation).getReservationId()).isEqualTo(reservation);
+    }
+
+    @Test
+    void confirmByHolderSellsTheSeat() {
+        seat(14L);
+        UUID reservation = UUID.randomUUID();
+        service.lockSeat(14L, 1L, reservation);
+
+        MatchSeat sold = service.confirmSeat(14L, reservation);
+
+        assertThat(sold.getStatus()).isEqualTo(SeatStatus.SOLD);
+        assertThatThrownBy(() -> service.lockSeat(14L, 1L, UUID.randomUUID()))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void confirmAfterExpiryIsRefused() {
+        MatchSeat seat = seat(15L);
+        UUID reservation = UUID.randomUUID();
+        seat.setStatus(SeatStatus.LOCKED);
+        seat.setReservationId(reservation);
+        seat.setLockExpiresAt(LocalDateTime.now().minusSeconds(1));
+
+        assertThatThrownBy(() -> service.confirmSeat(15L, reservation)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void releaseOnlyByHolder() {
+        seat(16L);
+        UUID reservation = UUID.randomUUID();
+        service.lockSeat(16L, 1L, reservation);
+
+        assertThat(service.releaseSeat(16L, UUID.randomUUID()).getStatus()).isEqualTo(SeatStatus.LOCKED);
+        assertThat(service.releaseSeat(16L, reservation).getStatus()).isEqualTo(SeatStatus.AVAILABLE);
     }
 }

@@ -1,5 +1,6 @@
 package com.stadiumrush.seat.domain;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,15 +12,19 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 @Service
 @Transactional
 public class SeatService {
 
     private final MatchSeatRepository matchSeatRepository;
+    private final long lockMinutes;
 
-    public SeatService(MatchSeatRepository matchSeatRepository) {
+    public SeatService(MatchSeatRepository matchSeatRepository,
+                       @Value("${seat.lock-minutes:5}") long lockMinutes) {
         this.matchSeatRepository = matchSeatRepository;
+        this.lockMinutes = lockMinutes;
     }
 
     // Préparer les places d'un match : pour chaque section, rowCount rangs (A, B, C...) de seatsPerRow places
@@ -77,6 +82,70 @@ public class SeatService {
             counts.put(status, 0L);
         }
         return counts;
+    }
+
+    // Consulter une place
+    @Transactional(readOnly = true)
+    public MatchSeat getSeat(Long seatId) {
+        return matchSeatRepository.findById(seatId)
+                .orElseThrow(() -> new IllegalArgumentException("Place introuvable : " + seatId));
+    }
+
+    // Bloquer une place pour une réservation pendant 5 minutes
+    // Possible si la place est disponible ou si l'ancien blocage a expiré
+    public MatchSeat lockSeat(Long seatId, Long matchId, UUID reservationId) {
+        MatchSeat seat = getSeat(seatId);
+        if (!seat.getMatchId().equals(matchId)) {
+            throw new IllegalArgumentException("La place " + seatId + " n'appartient pas au match " + matchId);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        boolean sameReservation = seat.getStatus() == SeatStatus.LOCKED
+                && reservationId.equals(seat.getReservationId()) && !seat.isLockExpired(now);
+        if (sameReservation) {
+            return seat; // la même réservation redemande : rien à changer
+        }
+        if (seat.statusAt(now) != SeatStatus.AVAILABLE) {
+            throw new IllegalStateException("Place indisponible : " + seat.getLabel());
+        }
+        seat.setStatus(SeatStatus.LOCKED);
+        seat.setReservationId(reservationId);
+        seat.setLockExpiresAt(now.plusMinutes(lockMinutes));
+        // On écrit tout de suite : si une autre réservation a bloqué la place en même temps, @Version fait échouer celle-ci
+        return matchSeatRepository.saveAndFlush(seat);
+    }
+
+    // Confirmer l'achat d'une place : seule la réservation qui détient un blocage encore valide peut le faire
+    public MatchSeat confirmSeat(Long seatId, UUID reservationId) {
+        MatchSeat seat = getSeat(seatId);
+        if (seat.getStatus() == SeatStatus.SOLD && reservationId.equals(seat.getReservationId())) {
+            return seat; // déjà confirmée par cette réservation
+        }
+        if (seat.getStatus() != SeatStatus.LOCKED || !reservationId.equals(seat.getReservationId())) {
+            throw new IllegalStateException("La place n'est pas bloquée par cette réservation : " + seat.getLabel());
+        }
+        if (seat.isLockExpired(LocalDateTime.now())) {
+            throw new IllegalStateException("Le blocage de la place a expiré : " + seat.getLabel());
+        }
+        seat.setStatus(SeatStatus.SOLD);
+        seat.setLockExpiresAt(null);
+        return matchSeatRepository.saveAndFlush(seat);
+    }
+
+    // Libérer une place bloquée par une réservation (annulation, paiement refusé...)
+    // Si la place n'est plus bloquée par cette réservation, on ne change rien
+    public MatchSeat releaseSeat(Long seatId, UUID reservationId) {
+        MatchSeat seat = getSeat(seatId);
+        if (seat.getStatus() == SeatStatus.LOCKED && reservationId.equals(seat.getReservationId())) {
+            free(seat);
+            matchSeatRepository.saveAndFlush(seat);
+        }
+        return seat;
+    }
+
+    private static void free(MatchSeat seat) {
+        seat.setStatus(SeatStatus.AVAILABLE);
+        seat.setReservationId(null);
+        seat.setLockExpiresAt(null);
     }
 
     // Vérifier si les places d'un match sont déjà préparées
