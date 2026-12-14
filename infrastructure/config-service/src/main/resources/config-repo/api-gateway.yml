@@ -14,3 +14,7 @@ spring:
               uri: lb://match-service
               predicates:
                 - Path=/matches/**
+            - id: seat-service
+              uri: lb://seat-service
+              predicates:
+                - Path=/seats/**
