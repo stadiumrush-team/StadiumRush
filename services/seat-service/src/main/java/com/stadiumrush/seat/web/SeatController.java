@@ -1,11 +1,13 @@
 package com.stadiumrush.seat.web;
 
 import com.stadiumrush.seat.domain.SeatService;
+import com.stadiumrush.seat.messaging.SeatEventPublisher;
 import com.stadiumrush.seat.web.SeatDtos.OccupancyResponse;
 import com.stadiumrush.seat.web.SeatDtos.PrepareSeatsRequest;
 import com.stadiumrush.seat.web.SeatDtos.PrepareSeatsResponse;
 import com.stadiumrush.seat.web.SeatDtos.SeatPlanResponse;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,9 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class SeatController {
 
     private final SeatService service;
+    private final ObjectProvider<SeatEventPublisher> publisher;
 
-    public SeatController(SeatService service) {
+    public SeatController(SeatService service, ObjectProvider<SeatEventPublisher> publisher) {
         this.service = service;
+        this.publisher = publisher;
     }
 
     // ===== Client =====
@@ -41,6 +45,8 @@ public class SeatController {
     @ResponseStatus(HttpStatus.CREATED)
     public PrepareSeatsResponse prepare(@PathVariable Long matchId, @Valid @RequestBody PrepareSeatsRequest request) {
         int created = service.prepareSeats(matchId, request.toLayout()).size();
+        // Si Kafka est activé, on prévient le Match Service que les places sont prêtes
+        publisher.ifAvailable(p -> p.seatsPrepared(matchId, created));
         return new PrepareSeatsResponse(matchId, created);
     }
 

@@ -185,9 +185,11 @@ class SeatServiceTest {
                 org.mockito.ArgumentMatchers.eq(SeatStatus.LOCKED), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(List.of(seat));
 
-        List<MatchSeat> released = service.releaseExpiredLocks();
+        UUID holder = seat.getReservationId();
+        List<SeatService.ReleasedSeat> released = service.releaseExpiredLocks();
 
         assertThat(released).hasSize(1);
+        assertThat(released.getFirst().reservationId()).isEqualTo(holder);
         assertThat(seat.getStatus()).isEqualTo(SeatStatus.AVAILABLE);
         assertThat(seat.getReservationId()).isNull();
         assertThat(seat.getLockExpiresAt()).isNull();

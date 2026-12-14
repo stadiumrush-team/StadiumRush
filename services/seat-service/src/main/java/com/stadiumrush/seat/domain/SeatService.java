@@ -142,14 +142,22 @@ public class SeatService {
         return seat;
     }
 
-    // RG05 : remettre en AVAILABLE les places dont le blocage a expiré. Renvoie les places libérées.
-    public List<MatchSeat> releaseExpiredLocks() {
+    // RG05 : remettre en AVAILABLE les places dont le blocage a expiré.
+    // Renvoie les places libérées avec la réservation qui les bloquait.
+    public List<ReleasedSeat> releaseExpiredLocks() {
         List<MatchSeat> expired = matchSeatRepository
                 .findByStatusAndLockExpiresAtLessThanEqual(SeatStatus.LOCKED, LocalDateTime.now());
+        List<ReleasedSeat> released = new ArrayList<>();
         for (MatchSeat seat : expired) {
+            released.add(new ReleasedSeat(seat, seat.getReservationId()));
             free(seat);
         }
-        return matchSeatRepository.saveAll(expired);
+        matchSeatRepository.saveAll(expired);
+        return released;
+    }
+
+    // Une place libérée et la réservation qui la bloquait
+    public record ReleasedSeat(MatchSeat seat, UUID reservationId) {
     }
 
     private static void free(MatchSeat seat) {

@@ -38,6 +38,12 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Événements Kafka : écoute de « match créé », publication des événements de places -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+        </dependency>
+
         <!-- Uniquement pour les tests -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
