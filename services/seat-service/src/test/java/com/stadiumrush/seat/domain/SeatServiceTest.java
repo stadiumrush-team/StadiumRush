@@ -174,4 +174,22 @@ class SeatServiceTest {
         assertThat(service.releaseSeat(16L, UUID.randomUUID()).getStatus()).isEqualTo(SeatStatus.LOCKED);
         assertThat(service.releaseSeat(16L, reservation).getStatus()).isEqualTo(SeatStatus.AVAILABLE);
     }
+
+    @Test
+    void releaseExpiredLocksFreesTheSeats() {
+        MatchSeat seat = seat(17L);
+        seat.setStatus(SeatStatus.LOCKED);
+        seat.setReservationId(UUID.randomUUID());
+        seat.setLockExpiresAt(LocalDateTime.now().minusSeconds(1));
+        when(repository.findByStatusAndLockExpiresAtLessThanEqual(
+                org.mockito.ArgumentMatchers.eq(SeatStatus.LOCKED), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(List.of(seat));
+
+        List<MatchSeat> released = service.releaseExpiredLocks();
+
+        assertThat(released).hasSize(1);
+        assertThat(seat.getStatus()).isEqualTo(SeatStatus.AVAILABLE);
+        assertThat(seat.getReservationId()).isNull();
+        assertThat(seat.getLockExpiresAt()).isNull();
+    }
 }

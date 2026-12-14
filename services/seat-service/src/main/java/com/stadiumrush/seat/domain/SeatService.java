@@ -142,6 +142,16 @@ public class SeatService {
         return seat;
     }
 
+    // RG05 : remettre en AVAILABLE les places dont le blocage a expiré. Renvoie les places libérées.
+    public List<MatchSeat> releaseExpiredLocks() {
+        List<MatchSeat> expired = matchSeatRepository
+                .findByStatusAndLockExpiresAtLessThanEqual(SeatStatus.LOCKED, LocalDateTime.now());
+        for (MatchSeat seat : expired) {
+            free(seat);
+        }
+        return matchSeatRepository.saveAll(expired);
+    }
+
     private static void free(MatchSeat seat) {
         seat.setStatus(SeatStatus.AVAILABLE);
         seat.setReservationId(null);
