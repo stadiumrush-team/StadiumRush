@@ -1,5 +1,6 @@
 package com.stadiumrush.match.domain;
 
+import com.stadiumrush.match.messaging.MatchEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,18 +16,21 @@ public class MatchService {
     private final StadiumRepository stadiumRepository;
     private final SectionRepository sectionRepository;
     private final SectionPriceRepository sectionPriceRepository;
+    private final MatchEventPublisher matchEventPublisher;
 
     public MatchService(MatchRepository matchRepository,
                         StadiumRepository stadiumRepository,
                         SectionRepository sectionRepository,
-                        SectionPriceRepository sectionPriceRepository) {
+                        SectionPriceRepository sectionPriceRepository,
+                        MatchEventPublisher matchEventPublisher) {
         this.matchRepository = matchRepository;
         this.stadiumRepository = stadiumRepository;
         this.sectionRepository = sectionRepository;
         this.sectionPriceRepository = sectionPriceRepository;
+        this.matchEventPublisher = matchEventPublisher;
     }
 
-    // Créer un match (équipes, date, heure, stade)
+    // Créer un match (équipes, date, heure, stade) puis publier « match créé »
     public Match createMatch(String homeTeam, String awayTeam, LocalDateTime kickoff, Long stadiumId) {
         Stadium stadium = stadiumRepository.findById(stadiumId)
                 .orElseThrow(() -> new IllegalArgumentException("Stade introuvable : " + stadiumId));
@@ -36,7 +40,9 @@ public class MatchService {
         match.setAwayTeam(awayTeam);
         match.setKickoff(kickoff);
         match.setStadium(stadium);
-        return matchRepository.save(match);
+        Match saved = matchRepository.save(match);
+        matchEventPublisher.matchCreated(saved, sectionRepository.findByStadiumId(stadiumId));
+        return saved;
     }
 
     // Modifier un match (en préservant les ventes existantes)
