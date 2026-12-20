@@ -6,6 +6,9 @@
       "username": "admin.test",
       "enabled": true,
       "emailVerified": true,
+      "email": "admin@stadiumrush.ma",
+      "firstName": "Admin",
+      "lastName": "Test",
       "credentials": [{ "type": "password", "value": "admin123", "temporary": false }],
       "realmRoles": ["ADMIN"]
     },
@@ -13,6 +16,9 @@
       "username": "client.test",
       "enabled": true,
       "emailVerified": true,
+      "email": "client@stadiumrush.ma",
+      "firstName": "Client",
+      "lastName": "Test",
       "credentials": [{ "type": "password", "value": "client123", "temporary": false }],
       "realmRoles": ["CLIENT"]
     }
