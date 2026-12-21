@@ -48,10 +48,10 @@ pipeline {
                     script {
                         // Le scanner attend le résultat du Quality Gate et l'écrit dans sonar.log
                         def code = sh(returnStatus: true, script: '''
+                            code=0
                             mvn -B -ntp -l sonar.log org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar \
                                 -Dsonar.projectKey=stadiumrush -Dsonar.projectName=StadiumRush \
-                                -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600
-                            code=$?
+                                -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600 || code=$?
                             cat sonar.log
                             exit $code
                         ''')
