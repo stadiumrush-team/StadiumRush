@@ -6,7 +6,7 @@ Billetterie de matchs de football en microservices (Java 21, Spring Boot, Spring
 
 Le [Jenkinsfile](Jenkinsfile) compile le projet, lance les tests, crée les JAR et envoie une notification Slack au début et à la fin de chaque build.
 
-- [Rapport du TP](docs/RAPPORT.md)
+- [Rapport du TP](docs/RAPPORT.md) ([version PDF](docs/RAPPORT.pdf))
 - [Installer Jenkins et connecter Slack](jenkins/README.md)
 
 | Étape | Action |
