@@ -13,4 +13,4 @@ RUN jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt
 # Jenkins est configuré par fichier : pas d'assistant de démarrage
 COPY casc.yaml /usr/share/jenkins/casc.yaml
 ENV CASC_JENKINS_CONFIG=/usr/share/jenkins/casc.yaml
-ENV JAVA_OPTS="-Djenkins.install.runSetupWizard=false -Xmx256m"
+ENV JAVA_OPTS="-Djenkins.install.runSetupWizard=false -Xmx224m -XX:+UseSerialGC"

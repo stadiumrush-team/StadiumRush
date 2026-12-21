@@ -6,8 +6,8 @@ pipeline {
 
     environment {
         // Docker a peu de mémoire : on limite Maven et l'analyse
-        MAVEN_OPTS = '-Xmx256m'
-        SONAR_SCANNER_JAVA_OPTS = '-Xmx320m'
+        MAVEN_OPTS = '-Xmx192m -XX:+UseSerialGC -XX:TieredStopAtLevel=1'
+        SONAR_SCANNER_JAVA_OPTS = '-Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1'
     }
 
     options {
