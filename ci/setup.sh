@@ -50,6 +50,14 @@ if ! grep -q '^SONAR_TOKEN=' .env; then
 fi
 
 docker compose up -d --build jenkins
+echo "Attente de Jenkins..."
+jenkins_pret() { [ "$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8091/job/stadiumrush-sonarqube/)" = 200 ]; }
+for _ in $(seq 60); do
+    jenkins_pret && break
+    sleep 2
+done
+jenkins_pret || { echo "Jenkins n'a pas démarré : voir docker compose logs jenkins"; exit 1; }
+
 echo "SonarQube : $SONAR"
 echo "Jenkins   : http://localhost:8091 (job stadiumrush-sonarqube)"
 echo "Compte admin : mots de passe dans ci/.env"

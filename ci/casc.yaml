@@ -26,7 +26,7 @@ unclassified:
   location:
     url: "http://localhost:8091/"
   sonarGlobalConfiguration:
-    buildWrapperInstalled: true
+    buildWrapperEnabled: true
     installations:
       - name: SonarQube
         serverUrl: "http://sonarqube:9000"
