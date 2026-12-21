@@ -1,0 +1,177 @@
+<section class="booking-panel" aria-labelledby="booking-heading">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+      <h1 id="booking-heading" class="h2 mb-1">Réservation de la place</h1>
+      <p class="text-secondary mb-0">Blocage garanti 5 minutes · l’heure du serveur fait foi</p>
+    </div>
+    @if (booking(); as current) {
+      <span class="badge fs-6" [class]="statusMeta(current.status).badgeClass">
+        {{ statusMeta(current.status).label }}
+      </span>
+    }
+  </div>
+
+  @if (demoMode()) {
+    <div class="alert alert-info py-2 px-3 small" role="status">
+      Mode démonstration locale actif (le backend <code>/bookings</code> n’est pas joignable). Le flux de blocage, compte à rebours, confirmation, refus et expiration reste simulé pour la présentation.
+    </div>
+  }
+
+  @if (errorMessage(); as error) {
+    <div class="alert alert-danger" role="alert">
+      <strong>Action impossible :</strong> {{ error }}
+    </div>
+  }
+
+  @if (infoMessage(); as info) {
+    <div class="alert alert-success" role="status">
+      {{ info }}
+    </div>
+  }
+
+  <div class="row g-4">
+    <div class="col-12 col-lg-7">
+      <div class="card shadow-sm">
+        <div class="card-body p-4">
+          <h2 class="h5 mb-3">{{ matchTeams() }}</h2>
+          <p class="text-secondary mb-3">{{ matchDate() }} · {{ matchStadium() }}</p>
+
+          <dl class="row mb-0">
+            <dt class="col-sm-4 text-secondary">Place</dt>
+            <dd class="col-sm-8 fw-semibold">{{ booking()?.seatLabel || ('Place ' + seatLabel()) }}</dd>
+
+            <dt class="col-sm-4 text-secondary">Montant (fixé serveur)</dt>
+            <dd class="col-sm-8 fw-semibold">{{ formattedAmount() }}</dd>
+
+            @if (booking(); as current) {
+              <dt class="col-sm-4 text-secondary">Référence</dt>
+              <dd class="col-sm-8"><code class="small text-break">{{ current.id }}</code></dd>
+
+              @if (current.paymentReference) {
+                <dt class="col-sm-4 text-secondary">Réf. paiement</dt>
+                <dd class="col-sm-8"><code class="small">{{ current.paymentReference }}</code></dd>
+              }
+
+              @if (current.failureReason) {
+                <dt class="col-sm-4 text-secondary">Détail</dt>
+                <dd class="col-sm-8 text-danger">{{ current.failureReason }}</dd>
+              }
+            }
+          </dl>
+        </div>
+      </div>
+
+      @if (!booking() && !loading()) {
+        <div class="mt-3 d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-primary" (click)="lockAndCreate()">
+            Réserver et bloquer 5 minutes
+          </button>
+          <button type="button" class="btn btn-outline-primary" (click)="startDemoBooking()">
+            Tester en mode démo
+          </button>
+          <button type="button" class="btn btn-outline-secondary" (click)="backRequested.emit()">
+            Retour aux places
+          </button>
+        </div>
+      }
+
+      @if (booking(); as current) {
+        @if (current.status === 'PENDING_PAYMENT') {
+          <section class="card shadow-sm mt-4" aria-labelledby="payment-section-title">
+            <div class="card-body p-4">
+              <h2 id="payment-section-title" class="h5 mb-3">Finaliser le paiement</h2>
+
+              <div class="mb-3">
+                <label class="form-label" for="payment-scenario">Scénario de paiement simulé (F05)</label>
+                <select id="payment-scenario" class="form-select"
+                  [value]="selectedScenario()"
+                  (change)="selectedScenario.set($any($event.target).value)">
+                  <option value="SUCCESS">Succès (confirmation et émission)</option>
+                  <option value="REFUSED">Refus bancaire (libération immédiate)</option>
+                  <option value="FAILURE">Service indisponible (Resilience4j / 503)</option>
+                </select>
+              </div>
+
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-primary"
+                  [disabled]="loading() || remainingSeconds() <= 0"
+                  (click)="pay()">
+                  {{ loading() ? 'Traitement en cours…' : 'Payer ' + formattedAmount() }}
+                </button>
+                <button type="button" class="btn btn-outline-danger"
+                  [disabled]="loading()"
+                  (click)="cancel()">
+                  Annuler la réservation
+                </button>
+              </div>
+            </div>
+          </section>
+        }
+
+        <div class="mt-3 d-flex flex-wrap gap-2">
+          @if (current.status === 'PAYMENT_FAILED' || current.status === 'EXPIRED' || current.status === 'CANCELLED') {
+            <button type="button" class="btn btn-primary" (click)="lockAndCreate()" [disabled]="loading()">
+              Réessayer de réserver cette place
+            </button>
+          }
+          <button type="button" class="btn btn-outline-secondary" (click)="backRequested.emit()">
+            {{ current.status === 'CONFIRMED' ? 'Retour aux matchs' : 'Retour aux places' }}
+          </button>
+        </div>
+      }
+    </div>
+
+    <div class="col-12 col-lg-5">
+      @if (booking(); as current) {
+        <div class="card shadow-sm">
+          <div class="card-body p-4">
+            <h2 class="h6 text-uppercase text-secondary mb-3">Temps restant avant libération</h2>
+
+            @if (current.status === 'PENDING_PAYMENT') {
+              <div class="display-5 fw-bold mb-2"
+                [class.text-danger]="remainingSeconds() <= 60"
+                [class.text-warning]="remainingSeconds() > 60 && remainingSeconds() <= 120"
+                role="timer" aria-live="polite">
+                {{ formattedTimer() }}
+              </div>
+              <div class="progress mb-3" style="height: 10px" role="progressbar"
+                [attr.aria-valuenow]="progressPercent()" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar"
+                  [class.bg-success]="remainingSeconds() > 120"
+                  [class.bg-warning]="remainingSeconds() > 60 && remainingSeconds() <= 120"
+                  [class.bg-danger]="remainingSeconds() <= 60"
+                  [style.width.%]="progressPercent()">
+                </div>
+              </div>
+              <p class="small text-secondary mb-0">
+                Si le paiement n’est pas confirmé avant la fin du décompte, la place est automatiquement remise en vente.
+              </p>
+            } @else if (current.status === 'CONFIRMED') {
+              <p class="text-success fw-semibold mb-1">Place vendue et confirmée !</p>
+              <p class="small text-secondary mb-0">
+                L’événement <code>booking-confirmed</code> a été publié pour la génération du billet QR code et l’email de confirmation.
+              </p>
+            } @else if (current.status === 'REFUND_REQUIRED') {
+              <p class="text-info-emphasis fw-semibold mb-1">Paiement reçu après expiration</p>
+              <p class="small text-secondary mb-0">
+                Conformément à la règle F06, la place n’a pas été vendue deux fois et une demande de remboursement a été déclenchée.
+              </p>
+            } @else {
+              <p class="text-secondary fw-semibold mb-1">Blocage terminé</p>
+              <p class="small text-secondary mb-0">
+                La place a été libérée afin qu’elle puisse être réservée à nouveau.
+              </p>
+            }
+          </div>
+        </div>
+      } @else if (loading()) {
+        <div class="card shadow-sm">
+          <div class="card-body p-4 d-flex align-items-center gap-3">
+            <div class="spinner-border text-primary" role="status" aria-hidden="true"></div>
+            <span>Verrouillage de la place auprès de <code>seat-service</code>…</span>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</section>

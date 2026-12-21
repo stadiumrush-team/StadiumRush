@@ -31,5 +31,6 @@
         <module>infrastructure/api-gateway</module>
         <module>services/match-service</module>
         <module>services/seat-service</module>
+        <module>services/booking-service</module>
     </modules>
 </project>

@@ -23,7 +23,8 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "buildTarget": "stadiumrush:build"
+            "buildTarget": "stadiumrush:build",
+            "proxyConfig": "proxy.conf.json"
           }
         }
       }

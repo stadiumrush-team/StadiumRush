@@ -1,0 +1,50 @@
+server:
+  port: 8083
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:5432/booking_db
+    username: stadiumrush
+    password: ${POSTGRES_PASSWORD:stadiumrush}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/stadiumrush}
+
+booking:
+  expiry-interval: 15s
+  kafka:
+    # Désactivé tant que Kafka n'est pas lancé dans compose.yaml
+    enabled: ${BOOKING_KAFKA_ENABLED:false}
+  security:
+    # Désactivable en local sans Keycloak : BOOKING_SECURITY_ENABLED=false
+    enabled: ${BOOKING_SECURITY_ENABLED:true}
+  # Si vides, OpenFeign résout seat-service et match-service via Eureka
+  seat-service:
+    url: ${SEAT_SERVICE_URL:}
+  match-service:
+    url: ${MATCH_SERVICE_URL:}
+  payment-service:
+    url: ${PAYMENT_SERVICE_URL:http://localhost:8084}
+    charge-path: ${PAYMENT_SERVICE_CHARGE_PATH:/payments/charge}
+    timeout: 5s
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      payment-service:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 3
+  timelimiter:
+    instances:
+      payment-service:
+        timeout-duration: 5s
