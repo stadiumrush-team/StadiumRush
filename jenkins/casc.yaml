@@ -1,0 +1,49 @@
+# Configuration de Jenkins. Les ${...} viennent du fichier .env (jamais commité).
+jenkins:
+  systemMessage: "StadiumRush - TP Intégration Slack"
+  numExecutors: 1
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: true
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string:
+              scope: GLOBAL
+              id: slack-token
+              description: "Fin de l'URL du webhook Slack (Txxx/Bxxx/xxx)"
+              secret: "${SLACK_TOKEN}"
+
+unclassified:
+  location:
+    url: "http://localhost:8090/"
+  slackNotifier:
+    baseUrl: "${SLACK_BASE_URL}"
+    tokenCredentialId: slack-token
+    room: "${SLACK_CHANNEL}"
+    botUser: false
+    sendAsText: false
+
+jobs:
+  - script: >
+      pipelineJob('stadiumrush-slack') {
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('https://github.com/stadiumrush-team/StadiumRush.git') }
+                branch('*/SlackPipeLine-EchouyakhYassin')
+              }
+            }
+            scriptPath('Jenkinsfile')
+          }
+        }
+      }
