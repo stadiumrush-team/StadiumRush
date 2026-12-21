@@ -45,23 +45,32 @@ pipeline {
         stage('Analyse SonarQube') {
             steps {
                 withSonarQubeEnv('SonarQube') {
-                    sh '''mvn -B -ntp org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar \
-                        -Dsonar.projectKey=stadiumrush -Dsonar.projectName=StadiumRush'''
+                    script {
+                        // Le scanner attend le résultat du Quality Gate et l'écrit dans sonar.log
+                        def code = sh(returnStatus: true, script: '''
+                            mvn -B -ntp -l sonar.log org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar \
+                                -Dsonar.projectKey=stadiumrush -Dsonar.projectName=StadiumRush \
+                                -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600
+                            code=$?
+                            cat sonar.log
+                            exit $code
+                        ''')
+                        // Un Quality Gate refusé est traité à l'étape suivante ; toute autre erreur arrête le build
+                        if (code != 0 && !readFile('sonar.log').contains('QUALITY GATE STATUS: FAILED')) {
+                            error "L'analyse SonarQube a échoué"
+                        }
+                    }
                 }
             }
         }
 
         stage('Quality Gate') {
             steps {
-                // SonarQube prévient Jenkins par webhook quand l'analyse est terminée
-                timeout(time: 10, unit: 'MINUTES') {
-                    script {
-                        def gate = waitForQualityGate()
-                        if (gate.status != 'OK') {
-                            // Les failles sont volontaires : on signale sans bloquer.
-                            // Sur un vrai projet, remplacer unstable par error.
-                            unstable("Quality Gate non respecté : ${gate.status}")
-                        }
+                script {
+                    if (readFile('sonar.log').contains('QUALITY GATE STATUS: FAILED')) {
+                        // Les failles sont volontaires : on signale sans bloquer.
+                        // Sur un vrai projet, remplacer unstable par error.
+                        unstable('Quality Gate refusé : SonarQube a trouvé des vulnérabilités')
                     }
                 }
             }

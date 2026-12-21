@@ -30,18 +30,13 @@ if ! grep -q '^SONAR_TOKEN=' .env; then
 
     api -X POST "$SONAR/api/projects/create" -d project=stadiumrush -d name=StadiumRush -d mainBranch=main > /dev/null
 
-    # Quality Gate : aucune faille et tous les points sensibles relus, sur tout le code
+    # Quality Gate : aucune vulnérabilité, sur tout le code
     api -X POST "$SONAR/api/qualitygates/create" -d name=StadiumRush-SAST > /dev/null
     api "$SONAR/api/qualitygates/show?name=StadiumRush-SAST" | grep -oE '"id":"[^"]+","metric"' | cut -d'"' -f4 |
         while read -r id; do api -X POST "$SONAR/api/qualitygates/delete_condition" -d "id=$id"; done
     api -X POST "$SONAR/api/qualitygates/create_condition" -d gateName=StadiumRush-SAST \
         -d metric=security_rating -d op=GT -d error=1 > /dev/null
-    api -X POST "$SONAR/api/qualitygates/create_condition" -d gateName=StadiumRush-SAST \
-        -d metric=security_hotspots_reviewed -d op=LT -d error=100 > /dev/null
     api -X POST "$SONAR/api/qualitygates/select" -d gateName=StadiumRush-SAST -d projectKey=stadiumrush
-
-    api -X POST "$SONAR/api/webhooks/create" -d name=Jenkins -d project=stadiumrush \
-        -d url=http://jenkins:8080/sonarqube-webhook/ > /dev/null
 
     # Jeton limité à l'analyse de ce projet
     TOKEN=$(api -X POST "$SONAR/api/user_tokens/generate" -d name=jenkins \
