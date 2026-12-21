@@ -5,8 +5,9 @@ pipeline {
     agent any
 
     environment {
-        // Docker a peu de mémoire : on limite Maven
-        MAVEN_OPTS = '-Xmx384m'
+        // Docker a peu de mémoire : on limite Maven et l'analyse
+        MAVEN_OPTS = '-Xmx256m'
+        SONAR_SCANNER_JAVA_OPTS = '-Xmx320m'
     }
 
     options {

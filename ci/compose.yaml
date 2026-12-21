@@ -2,6 +2,9 @@ name: stadiumrush-sonar
 services:
   sonarqube:
     image: sonarqube:community
+    # Limites : un dépassement arrête le conteneur au lieu de bloquer Docker
+    mem_limit: 1200m
+    memswap_limit: 1700m
     environment:
       SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
       SONAR_CORE_SERVERBASEURL: http://localhost:9000
@@ -19,6 +22,8 @@ services:
   jenkins:
     build: .
     image: stadiumrush-jenkins-sonar:local
+    mem_limit: 1000m
+    memswap_limit: 1500m
     environment:
       JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:-}
       SONAR_TOKEN: ${SONAR_TOKEN:-}
