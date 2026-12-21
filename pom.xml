@@ -31,5 +31,7 @@
         <module>infrastructure/api-gateway</module>
         <module>services/match-service</module>
         <module>services/seat-service</module>
+        <!-- Code volontairement vulnérable pour le TP SonarQube : ne jamais déployer -->
+        <module>security-lab</module>
     </modules>
 </project>

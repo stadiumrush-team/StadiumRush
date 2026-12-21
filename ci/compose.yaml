@@ -1,0 +1,33 @@
+name: stadiumrush-sonar
+services:
+  sonarqube:
+    image: sonarqube:community
+    environment:
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+      SONAR_CORE_SERVERBASEURL: http://localhost:9000
+      SONAR_TELEMETRY_ENABLE: "false"
+      # Mémoire réduite, pour tenir dans un Docker limité à 2 Go
+      SONAR_WEB_JAVAOPTS: -Xmx320m
+      SONAR_CE_JAVAOPTS: -Xmx320m
+      SONAR_SEARCH_JAVAOPTS: -Xms256m -Xmx256m -XX:MaxDirectMemorySize=128m
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+      - sonar_extensions:/opt/sonarqube/extensions
+
+  jenkins:
+    build: .
+    image: stadiumrush-jenkins-sonar:local
+    environment:
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:-}
+      SONAR_TOKEN: ${SONAR_TOKEN:-}
+    ports:
+      - "127.0.0.1:8091:8080"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+
+volumes:
+  sonar_data:
+  sonar_extensions:
+  jenkins_home:

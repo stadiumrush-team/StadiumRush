@@ -1,0 +1,9 @@
+configuration-as-code
+git
+job-dsl
+junit
+pipeline-graph-view
+plain-credentials
+sonar
+timestamper
+workflow-aggregator
