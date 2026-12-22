@@ -58,6 +58,29 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
 
+  # ticket-service:
+  #   image: ticket-service:local
+  #   build:
+  #     context: .
+  #     dockerfile: services/Dockerfile
+  #     args:
+  #       SERVICE: ticket-service
+  #   environment:
+  #     CONFIG_SERVER_URL: http://config-service:8888
+  #     SERVICE_HOSTNAME: ticket-service
+  #     EUREKA_URL: http://discovery-service:8761/eureka/
+  #     POSTGRES_HOST: postgres
+  #     KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  #     TICKET_KAFKA_ENABLED: "false"
+  #     TICKET_SECURITY_ENABLED: "false"
+  #   depends_on:
+  #     config-service:
+  #       condition: service_healthy
+  #     discovery-service:
+  #       condition: service_healthy
+  #   ports:
+  #     - "127.0.0.1:8085:8085"
+
   # kafka:
   #   image: apache/kafka:4.2.2
   #   environment:

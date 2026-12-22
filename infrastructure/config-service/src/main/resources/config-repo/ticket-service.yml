@@ -1,0 +1,30 @@
+server:
+  port: 8085
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:5432/ticket_db
+    username: stadiumrush
+    password: ${POSTGRES_PASSWORD:stadiumrush}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/stadiumrush}
+
+ticket:
+  kafka:
+    # Désactivé tant que Kafka n'est pas lancé dans compose.yaml
+    enabled: ${TICKET_KAFKA_ENABLED:false}
+  security:
+    # Désactivable en local sans Keycloak : TICKET_SECURITY_ENABLED=false
+    enabled: ${TICKET_SECURITY_ENABLED:true}
+  # Si vide, OpenFeign résout match-service via Eureka
+  match-service:
+    url: ${MATCH_SERVICE_URL:}

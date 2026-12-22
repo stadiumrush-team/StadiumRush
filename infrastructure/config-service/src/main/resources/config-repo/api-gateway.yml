@@ -22,3 +22,7 @@ spring:
               uri: lb://booking-service
               predicates:
                 - Path=/bookings/**
+            - id: ticket-service
+              uri: lb://ticket-service
+              predicates:
+                - Path=/tickets/**

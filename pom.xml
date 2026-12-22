@@ -32,5 +32,6 @@
         <module>services/match-service</module>
         <module>services/seat-service</module>
         <module>services/booking-service</module>
+        <module>services/ticket-service</module>
     </modules>
 </project>
