@@ -1,0 +1,49 @@
+<section aria-labelledby="steward-title" style="max-width: 38rem">
+  <h1 id="steward-title" class="h2 mb-1">Contrôle à l’entrée (Steward)</h1>
+  <p class="text-secondary mb-4">Scanner un QR code ou saisir le code du billet. Un billet valide passe à « Utilisé » et un second scan est refusé.</p>
+
+  <form class="d-flex flex-wrap gap-2 mb-3" (submit)="onSubmit($event, codeInput.value)">
+    <label class="visually-hidden" for="steward-code">Code ou QR du billet</label>
+    <input
+      #codeInput
+      id="steward-code"
+      class="form-control flex-grow-1 font-monospace"
+      placeholder="Ex : SR-XXXXXXXX ou SR:SR-XXXXXXXX:..."
+      [value]="code()"
+      (input)="code.set(codeInput.value)"
+      required />
+    <button type="submit" class="btn btn-primary" [disabled]="submitting() || !code().trim()">
+      {{ submitting() ? 'Vérification…' : 'Contrôler le billet' }}
+    </button>
+  </form>
+
+  @if (knownTickets().length > 0) {
+    <div class="mb-4">
+      <p class="small text-secondary mb-2">Billets de la session (raccourci de test) :</p>
+      <div class="d-flex flex-wrap gap-2">
+        @for (t of knownTickets(); track t.id) {
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm font-monospace"
+            (click)="code.set(t.qrCode)">
+            {{ t.ticketCode }} ({{ t.seatLabel }})
+          </button>
+        }
+      </div>
+    </div>
+  }
+
+  @if (validatedTicket(); as ticket) {
+    <div class="alert alert-success" role="status">
+      <div class="fw-semibold mb-1">Entrée autorisée — Billet validé</div>
+      <div>{{ ticket.matchLabel }} · Place <strong>{{ ticket.seatLabel }}</strong></div>
+      <div class="small">Code : <span class="font-monospace">{{ ticket.ticketCode }}</span> · Statut : {{ ticket.status }}</div>
+    </div>
+  }
+
+  @if (error(); as message) {
+    <div class="alert alert-danger" role="alert">
+      <strong>Entrée refusée :</strong> {{ message }}
+    </div>
+  }
+</section>

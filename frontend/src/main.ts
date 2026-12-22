@@ -5,6 +5,10 @@ import { BookingListComponent } from './app/booking/booking-list.component';
 import { BookingPanelComponent } from './app/booking/booking-panel.component';
 import { BookingResponse } from './app/booking/booking.models';
 import { BookingApiError, BookingService } from './app/booking/booking.service';
+import { TicketListComponent } from './app/ticket/ticket-list.component';
+import { TicketStewardComponent } from './app/ticket/ticket-steward.component';
+import { TicketResponse } from './app/ticket/ticket.models';
+import { TicketService } from './app/ticket/ticket.service';
 
 interface Match {
   id: number;
@@ -21,19 +25,14 @@ interface DemoSeat {
   available: boolean;
 }
 
-interface DemoTicket {
-  number: string;
-  match: Match;
-  seat: string;
-}
-
 @Component({
   selector: 'app-root',
-  imports: [BookingPanelComponent, BookingListComponent],
+  imports: [BookingPanelComponent, BookingListComponent, TicketListComponent, TicketStewardComponent],
   templateUrl: './matches.html',
 })
 class MatchList {
   private readonly bookingService = inject(BookingService);
+  private readonly ticketService = inject(TicketService);
 
   readonly matches = signal<Match[]>([
     { id: 1, teams: 'Paris SG – Marseille', date: 'Samedi 16 janvier · 20 h 45', stadium: 'Parc des Princes', price: 35 },
@@ -41,13 +40,13 @@ class MatchList {
   ]);
 
   readonly selectedMatch = signal<number | null>(null);
-  readonly view = signal<'matches' | 'bookings' | 'tickets' | 'admin'>('matches');
+  readonly view = signal<'matches' | 'bookings' | 'tickets' | 'steward' | 'admin'>('matches');
   readonly closedMatches = signal<number[]>([]);
   readonly selectedSeat = signal<DemoSeat | null>(null);
   readonly checkoutMatch = signal<Match | null>(null);
   readonly activeBooking = signal<BookingResponse | null>(null);
   readonly sessionBookings = signal<BookingResponse[]>([]);
-  readonly demoTickets = signal<DemoTicket[]>([]);
+  readonly sessionTickets = signal<TicketResponse[]>([]);
   private readonly euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 
   readonly seats: DemoSeat[] = [
@@ -111,18 +110,69 @@ class MatchList {
   }
 
   onBookingConfirmed(confirmed: BookingResponse): void {
+    void this.issueTicketForBooking(confirmed);
+  }
+
+  private async issueTicketForBooking(confirmed: BookingResponse): Promise<void> {
+    if (this.sessionTickets().some(t => t.reservationId === confirmed.id)) {
+      return;
+    }
     const match = this.matches().find(m => m.id === confirmed.matchId);
-    if (!match) return;
-    const alreadyExists = this.demoTickets().some(t => t.number === confirmed.id);
-    if (!alreadyExists) {
-      this.demoTickets.update(tickets => [
-        ...tickets,
-        {
-          number: confirmed.id,
-          match,
-          seat: confirmed.seatLabel || `Place ${confirmed.seatId}`,
-        },
-      ]);
+    const teams = match?.teams.split(/\s+[–-]\s+/) ?? [];
+    try {
+      const issued = await this.ticketService.issueTicket({
+        reservationId: confirmed.id,
+        matchId: confirmed.matchId,
+        seatId: confirmed.seatId,
+        userId: confirmed.customerId || 'demo-client',
+        sectionCode: confirmed.sectionCode || 'A',
+        seatLabel: confirmed.seatLabel || `Place ${confirmed.seatId}`,
+        homeTeam: teams[0]?.trim() || match?.teams,
+        awayTeam: teams[1]?.trim() || '',
+        stadiumName: match?.stadium,
+        price: confirmed.amount ?? match?.price ?? null,
+        currency: confirmed.currency || 'EUR',
+      });
+      this.upsertTicket(issued);
+    } catch {
+      const fallbackId = confirmed.id;
+      const shortCode = 'SR-' + fallbackId.slice(0, 8).toUpperCase();
+      this.upsertTicket({
+        id: fallbackId,
+        ticketCode: shortCode,
+        reservationId: confirmed.id,
+        matchId: confirmed.matchId,
+        seatId: confirmed.seatId,
+        userId: confirmed.customerId || 'demo-client',
+        sectionCode: confirmed.sectionCode || 'A',
+        rowLabel: null,
+        number: null,
+        seatLabel: confirmed.seatLabel || `Place ${confirmed.seatId}`,
+        qrCode: `SR:${shortCode}:${fallbackId}`,
+        status: 'VALID',
+        issuedAt: new Date().toISOString(),
+        validatedAt: null,
+        homeTeam: teams[0]?.trim() || match?.teams || null,
+        awayTeam: teams[1]?.trim() || null,
+        matchLabel: match?.teams || `Match #${confirmed.matchId}`,
+        stadiumName: match?.stadium || null,
+        kickoff: null,
+        price: confirmed.amount ?? match?.price ?? null,
+        currency: confirmed.currency || 'EUR',
+      });
+    }
+  }
+
+  upsertTicket(ticket: TicketResponse): void {
+    this.sessionTickets.update(list => [
+      ticket,
+      ...list.filter(t => t.reservationId !== ticket.reservationId),
+    ]);
+  }
+
+  onTicketsLoaded(loaded: TicketResponse[]): void {
+    for (const ticket of loaded) {
+      this.upsertTicket(ticket);
     }
   }
 
@@ -189,15 +239,21 @@ class MatchList {
     this.view.set('tickets');
   }
 
+  showSteward(): void {
+    this.activeBooking.set(null);
+    this.checkoutMatch.set(null);
+    this.view.set('steward');
+  }
+
   formatPrice(amount: number): string {
     return this.euros.format(amount);
   }
 
   salesFor(matchId: number): { count: number; revenue: number } {
-    const tickets = this.demoTickets().filter(ticket => ticket.match.id === matchId);
+    const tickets = this.sessionTickets().filter(ticket => ticket.matchId === matchId);
     return {
       count: tickets.length,
-      revenue: tickets.reduce((sum, ticket) => sum + ticket.match.price, 0),
+      revenue: tickets.reduce((sum, ticket) => sum + (ticket.price ?? 0), 0),
     };
   }
 }
