@@ -1,9 +1,11 @@
 <header class="bg-dark text-white py-3">
   <div class="container d-flex flex-wrap align-items-center justify-content-between gap-3">
     <span class="fw-bold fs-5">StadiumRush</span>
-    <nav class="d-flex gap-2" aria-label="Vues de démonstration">
+    <nav class="d-flex flex-wrap gap-2" aria-label="Vues de l'application">
       <button type="button" class="btn btn-outline-light btn-sm" [class.active]="view() === 'matches'"
         [attr.aria-pressed]="view() === 'matches'" (click)="view.set('matches')">Client</button>
+      <button type="button" class="btn btn-outline-light btn-sm" [class.active]="view() === 'bookings'"
+        [attr.aria-pressed]="view() === 'bookings'" (click)="showBookings()">Mes réservations</button>
       <button type="button" class="btn btn-outline-light btn-sm" [class.active]="view() === 'tickets'"
         [attr.aria-pressed]="view() === 'tickets'" (click)="showTickets()">Mes billets</button>
       <button type="button" class="btn btn-outline-light btn-sm" [class.active]="view() === 'admin'"
@@ -13,7 +15,12 @@
 </header>
 
 <main class="container py-5">
-  @if (view() === 'tickets') {
+  @if (view() === 'bookings') {
+    <app-booking-list
+      [localBookings]="sessionBookings()"
+      (resumeRequested)="resumeBooking($event)"
+      (cancelRequested)="cancelFromList($event)" />
+  } @else if (view() === 'tickets') {
     <h1 class="h2 mb-4">Mes billets</h1>
     <div class="list-group">
       @for (ticket of demoTickets(); track ticket.number) {
@@ -67,90 +74,65 @@
       }
     </ul>
   } @else if (checkoutMatch(); as match) {
-    <h1 class="h2 mb-4">Récapitulatif de la commande</h1>
-    <div class="card" style="max-width: 32rem">
-      <div class="card-body p-4">
-        <h2 class="h5">{{ match.teams }}</h2>
-        <p class="text-secondary">{{ match.date }} · {{ match.stadium }}</p>
-        <p>Place : <strong>{{ selectedSeat() }}</strong></p>
-        <p class="mb-0">Total : <strong>{{ formatPrice(match.price) }}</strong></p>
-      </div>
-    </div>
-    <section class="mt-4" aria-labelledby="payment-title">
-      <h2 id="payment-title" class="h5">Paiement simulé</h2>
-      @if (paymentResult() !== 'success') {
-        <div class="d-flex flex-wrap gap-2 mb-3">
-          <button type="button" class="btn btn-primary" (click)="acceptPayment()">
-            Simuler un paiement réussi
-          </button>
-          <button type="button" class="btn btn-outline-secondary" (click)="paymentResult.set('refused')">
-            Simuler un refus
-          </button>
-        </div>
-      }
-      @if (paymentResult() === 'success') {
-        <p class="alert alert-success" role="status">Paiement simulé accepté.</p>
-      } @else if (paymentResult() === 'refused') {
-        <p class="alert alert-danger" role="status">Paiement simulé refusé. Vous pouvez réessayer.</p>
-      }
-    </section>
-    @if (ticketNumber(); as number) {
-      <section class="card mt-3" style="max-width: 32rem" aria-labelledby="ticket-title">
-        <div class="card-body">
-          <h2 id="ticket-title" class="h5">Billet de démonstration</h2>
-          <p class="mb-1">{{ match.teams }} · Place {{ selectedSeat() }}</p>
-          <p class="mb-0 text-break">Numéro : <strong>{{ number }}</strong></p>
-        </div>
-      </section>
+    @if (selectedSeat(); as seat) {
+      <app-booking-panel
+        [matchId]="match.id"
+        [seatId]="seat.id"
+        [seatLabel]="seat.number"
+        [matchTeams]="match.teams"
+        [matchDate]="match.date"
+        [matchStadium]="match.stadium"
+        [fallbackPrice]="match.price"
+        [initialBooking]="activeBooking()"
+        (bookingUpdated)="onBookingUpdated($event)"
+        (bookingConfirmed)="onBookingConfirmed($event)"
+        (backRequested)="returnFromCheckout()" />
     }
-    <button type="button" class="btn btn-outline-secondary mt-3" (click)="returnFromCheckout()">
-      {{ paymentResult() === 'success' ? 'Retour aux matchs' : 'Retour aux places' }}
-    </button>
   } @else {
-  <h1 class="h2 mb-2">Matchs à venir</h1>
-  <p class="text-secondary mb-4">Matchs de démonstration</p>
+    <h1 class="h2 mb-2">Matchs à venir</h1>
+    <p class="text-secondary mb-4">Matchs de démonstration</p>
 
-  <div class="row g-3">
-    @for (match of matches(); track match.id) {
-      <div class="col-12 col-md-6">
-        <article class="card h-100">
-          <div class="card-body p-4">
-            <h2 class="h5 mb-3">{{ match.teams }}</h2>
-            <p class="mb-1">{{ match.date }}</p>
-            <p class="text-secondary mb-3">{{ match.stadium }}</p>
-            <p class="fw-semibold mb-3">À partir de {{ formatPrice(match.price) }}</p>
-            <button type="button" class="btn btn-primary"
-              [disabled]="closedMatches().includes(match.id)"
-              [attr.aria-expanded]="selectedMatch() === match.id"
-              (click)="toggleSeats(match.id)">
-              {{ closedMatches().includes(match.id) ? 'Ventes fermées' : selectedMatch() === match.id ? 'Masquer les places' : 'Voir les places' }}
-            </button>
-            @if (selectedMatch() === match.id) {
-              <section class="mt-4" [attr.aria-label]="'Places pour ' + match.teams">
-                <h3 class="h6">Choisir une place</h3>
-                <div class="d-flex flex-wrap gap-2">
-                  @for (seat of seats; track seat.number) {
-                    <button type="button" class="btn btn-outline-primary btn-sm"
-                      [class.active]="selectedSeat() === seat.number"
-                      [disabled]="!seat.available"
-                      [attr.aria-pressed]="selectedSeat() === seat.number"
-                      (click)="selectedSeat.set(seat.number)">
-                      {{ seat.number }} · {{ seat.status }}
+    <div class="row g-3">
+      @for (match of matches(); track match.id) {
+        <div class="col-12 col-md-6">
+          <article class="card h-100">
+            <div class="card-body p-4">
+              <h2 class="h5 mb-3">{{ match.teams }}</h2>
+              <p class="mb-1">{{ match.date }}</p>
+              <p class="text-secondary mb-3">{{ match.stadium }}</p>
+              <p class="fw-semibold mb-3">À partir de {{ formatPrice(match.price) }}</p>
+              <button type="button" class="btn btn-primary"
+                [disabled]="closedMatches().includes(match.id)"
+                [attr.aria-expanded]="selectedMatch() === match.id"
+                (click)="toggleSeats(match.id)">
+                {{ closedMatches().includes(match.id) ? 'Ventes fermées' : selectedMatch() === match.id ? 'Masquer les places' : 'Voir les places' }}
+              </button>
+              @if (selectedMatch() === match.id) {
+                <section class="mt-4" [attr.aria-label]="'Places pour ' + match.teams">
+                  <h3 class="h6">Choisir une place</h3>
+                  <div class="d-flex flex-wrap gap-2">
+                    @for (seat of seats; track seat.id) {
+                      <button type="button" class="btn btn-outline-primary btn-sm"
+                        [class.active]="selectedSeat()?.id === seat.id"
+                        [disabled]="!seat.available"
+                        [attr.aria-pressed]="selectedSeat()?.id === seat.id"
+                        (click)="selectedSeat.set(seat)">
+                        {{ seat.number }} · {{ seat.status }}
+                      </button>
+                    }
+                  </div>
+                  @if (selectedSeat(); as seat) {
+                    <p class="mt-3 mb-0" role="status">Place sélectionnée : <strong>{{ seat.number }}</strong></p>
+                    <button type="button" class="btn btn-primary mt-3" (click)="startCheckout(match)">
+                      Réserver cette place
                     </button>
                   }
-                </div>
-                @if (selectedSeat(); as seatNumber) {
-                  <p class="mt-3 mb-0" role="status">Place sélectionnée : <strong>{{ seatNumber }}</strong></p>
-                  <button type="button" class="btn btn-primary mt-3" (click)="checkoutMatch.set(match)">
-                    Continuer
-                  </button>
-                }
-              </section>
-            }
-          </div>
-        </article>
-      </div>
-    }
-  </div>
+                </section>
+              }
+            </div>
+          </article>
+        </div>
+      }
+    </div>
   }
 </main>

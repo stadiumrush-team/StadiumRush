@@ -18,3 +18,7 @@ spring:
               uri: lb://seat-service
               predicates:
                 - Path=/seats/**
+            - id: booking-service
+              uri: lb://booking-service
+              predicates:
+                - Path=/bookings/**
