@@ -1,7 +1,11 @@
+
 FROM maven:3.9.16-eclipse-temurin-21 AS build
 WORKDIR /workspace
+
 COPY pom.xml ./
 COPY infrastructure/ infrastructure/
+COPY services/ services/
+
 ARG SERVICE
 RUN mvn -B -ntp -pl infrastructure/${SERVICE} -am package && \
     cp infrastructure/${SERVICE}/target/${SERVICE}.jar /app.jar

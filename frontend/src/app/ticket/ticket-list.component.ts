@@ -13,6 +13,7 @@ export class TicketListComponent implements OnInit {
 
   readonly localTickets = input<TicketResponse[]>([]);
   readonly ticketsLoaded = output<TicketResponse[]>();
+  readonly browseMatchesRequested = output<void>();
 
   private readonly remoteTickets = signal<TicketResponse[]>([]);
   readonly loading = signal(false);
