@@ -80,14 +80,15 @@ public class TicketController {
                 .toList();
     }
 
-    // Émission HTTP (Booking Service / démo tant que Kafka est désactivé). Un seul billet par réservation.
+    // Émission HTTP pour une réservation confirmée, utile tant que Kafka est désactivé. Un seul billet par réservation.
     @PostMapping
     public ResponseEntity<TicketResponse> issue(
             @Valid @RequestBody IssueTicketRequest request,
             @RequestHeader(value = "X-User-Id", required = false) String userHeader,
             Authentication authentication) {
-        String owner = resolveUserForIssue(authentication, userHeader, request.userId());
-        IssueResult result = service.issue(request.toCommand(owner));
+        String requester = resolveUserForIssue(authentication, userHeader, request.userId());
+        IssueResult result = service.issueForBooking(
+                request.reservationId(), requester, isAdmin(authentication));
         if (result.created()) {
             publisher.ifAvailable(p -> p.ticketIssued(result.ticket()));
         }

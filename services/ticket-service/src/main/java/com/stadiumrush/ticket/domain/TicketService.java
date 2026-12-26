@@ -1,10 +1,15 @@
 package com.stadiumrush.ticket.domain;
 
+import com.stadiumrush.ticket.client.BookingServiceClient;
+import com.stadiumrush.ticket.client.BookingServiceClient.BookingResponse;
 import com.stadiumrush.ticket.client.MatchServiceClient;
 import com.stadiumrush.ticket.client.MatchServiceClient.MatchSummaryResponse;
+import com.stadiumrush.ticket.domain.TicketExceptions.BookingNotConfirmedException;
+import com.stadiumrush.ticket.domain.TicketExceptions.BookingServiceUnavailableException;
 import com.stadiumrush.ticket.domain.TicketExceptions.TicketAccessDeniedException;
 import com.stadiumrush.ticket.domain.TicketExceptions.TicketAlreadyUsedException;
 import com.stadiumrush.ticket.domain.TicketExceptions.TicketNotFoundException;
+import feign.FeignException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -26,10 +31,13 @@ public class TicketService {
 
     private final TicketRepository repository;
     private final ObjectProvider<MatchServiceClient> matchClientProvider;
+    private final BookingServiceClient bookingClient;
 
-    public TicketService(TicketRepository repository, ObjectProvider<MatchServiceClient> matchClientProvider) {
+    public TicketService(TicketRepository repository, ObjectProvider<MatchServiceClient> matchClientProvider,
+                         BookingServiceClient bookingClient) {
         this.repository = repository;
         this.matchClientProvider = matchClientProvider;
+        this.bookingClient = bookingClient;
     }
 
     public boolean existsForReservation(UUID reservationId) {
@@ -64,6 +72,32 @@ public class TicketService {
 
     public List<Ticket> listByMatch(Long matchId) {
         return repository.findByMatchIdOrderByIssuedAtDesc(matchId);
+    }
+
+    // Demande HTTP : le billet est émis seulement pour une réservation confirmée du demandeur (F07).
+    // Place, prix et propriétaire viennent de booking-service, jamais de la requête.
+    public IssueResult issueForBooking(UUID reservationId, String requesterId, boolean isAdmin) {
+        BookingResponse booking = fetchBooking(reservationId);
+        if (!isAdmin && !booking.customerId().equals(requesterId)) {
+            throw new TicketAccessDeniedException("Accès refusé à cette réservation");
+        }
+        if (!"CONFIRMED".equals(booking.status())) {
+            throw new BookingNotConfirmedException("La réservation n'est pas confirmée, aucun billet ne peut être émis");
+        }
+        return issue(new IssueCommand(booking.id(), booking.matchId(), booking.seatId(), booking.customerId(),
+                booking.sectionCode(), null, null, booking.seatLabel(), null, null, null, null,
+                booking.amount(), booking.currency()));
+    }
+
+    private BookingResponse fetchBooking(UUID reservationId) {
+        try {
+            return bookingClient.getBooking(reservationId);
+        } catch (FeignException.NotFound e) {
+            throw new TicketNotFoundException("Réservation introuvable : " + reservationId);
+        } catch (FeignException e) {
+            throw new BookingServiceUnavailableException(
+                    "Le service de réservation est temporairement indisponible", e);
+        }
     }
 
     // Un seul billet par réservation (RG12) : un second appel renvoie le billet déjà émis
