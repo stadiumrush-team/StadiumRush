@@ -1,0 +1,29 @@
+spring:
+  cloud:
+    config:
+      enabled: false
+  datasource:
+    url: jdbc:h2:mem:seat_test;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Jamais appelée : les tests simulent le jeton
+          jwk-set-uri: http://localhost:1/certs
+
+eureka:
+  client:
+    enabled: false
+
+internal:
+  api-key: cle-de-test
+
+seat:
+  kafka:
+    enabled: false

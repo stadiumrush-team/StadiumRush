@@ -28,3 +28,6 @@ ticket:
   # Si vide, OpenFeign résout match-service via Eureka
   match-service:
     url: ${MATCH_SERVICE_URL:}
+  # Si vide, OpenFeign résout booking-service via Eureka
+  booking-service:
+    url: ${BOOKING_SERVICE_URL:}

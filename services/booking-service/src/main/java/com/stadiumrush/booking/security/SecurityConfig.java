@@ -22,13 +22,13 @@ public class SecurityConfig {
 
     @Bean
     @ConditionalOnProperty(name = "booking.security.enabled", havingValue = "true", matchIfMissing = true)
-    SecurityFilterChain securedFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securedFilterChain(HttpSecurity http, InternalApiKey internalApiKey) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // Endpoints internes inter-services (non exposés par le Gateway)
-                        .requestMatchers("/internal/bookings/**").permitAll()
+                        // Endpoints internes inter-services : clé partagée obligatoire
+                        .requestMatchers("/internal/**").access(internalApiKey.required())
                         // Supporte CLIENT (realm Keycloak) et FAN (cahier des charges), plus ADMIN
                         .requestMatchers("/bookings/**").hasAnyRole("CLIENT", "FAN", "ADMIN")
                         .anyRequest().authenticated())

@@ -24,6 +24,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -208,6 +209,20 @@ public class BookingService {
         Booking saved = bookingRepository.saveAndFlush(booking);
         publisher.ifAvailable(p -> p.bookingConfirmed(saved));
         return saved;
+    }
+
+    // Résultat reçu par Kafka : le montant débité doit être celui de la réservation (RG11)
+    @Transactional
+    public Booking confirmAfterPaymentEvent(UUID bookingId, String paymentReference, BigDecimal amount,
+                                            String currency) {
+        Booking booking = findById(bookingId);
+        if (amount == null || booking.getAmount().compareTo(amount) != 0
+                || !booking.getCurrency().equalsIgnoreCase(currency)) {
+            throw new BookingConflictException("Montant payé (" + amount + " " + currency
+                    + ") différent de celui de la réservation (" + booking.getAmount() + " "
+                    + booking.getCurrency() + ")");
+        }
+        return confirmAfterPayment(bookingId, paymentReference);
     }
 
     // Traiter un refus de paiement : libérer immédiatement la place (F06)

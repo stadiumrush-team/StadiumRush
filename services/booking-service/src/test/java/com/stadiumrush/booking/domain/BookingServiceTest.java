@@ -280,6 +280,24 @@ class BookingServiceTest {
     }
 
     @Test
+    void paymentEventConfirmsOnlyWithTheBookingAmount() {
+        Booking booking = pendingBooking("client-1", LocalDateTime.now().plusMinutes(4));
+
+        assertThatThrownBy(() -> service.confirmAfterPaymentEvent(
+                booking.getId(), "PAY-1", new BigDecimal("0.01"), booking.getCurrency()))
+                .isInstanceOf(BookingConflictException.class);
+        assertThatThrownBy(() -> service.confirmAfterPaymentEvent(
+                booking.getId(), "PAY-1", booking.getAmount(), "XXX"))
+                .isInstanceOf(BookingConflictException.class);
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.PENDING_PAYMENT);
+        verify(seatClient, never()).confirmSeat(any(), any());
+
+        Booking confirmed = service.confirmAfterPaymentEvent(
+                booking.getId(), "PAY-1", booking.getAmount(), booking.getCurrency());
+        assertThat(confirmed.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+    }
+
+    @Test
     void handlePaymentFailureDoesNotOverwriteConfirmedBooking() {
         Booking booking = pendingBooking("client-1", LocalDateTime.now().plusMinutes(4));
         booking.setStatus(BookingStatus.CONFIRMED);

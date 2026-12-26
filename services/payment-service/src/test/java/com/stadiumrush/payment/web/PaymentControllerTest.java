@@ -58,6 +58,22 @@ class PaymentControllerTest {
     }
 
     @Test
+    void chargeNeedsTheSharedKey() throws Exception {
+        String body = """
+                {"reservationId":"%s","customerId":"client-http","amount":0.01,"currency":"EUR"}
+                """.formatted(UUID.randomUUID());
+
+        mvc.perform(post("/payments/charge").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/payments/charge").header("X-Internal-Key", "mauvaise-cle")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/payments/charge").with(user("client-http", "CLIENT"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void customerSeesOnlyOwnPayments() throws Exception {
         UUID reservationId = UUID.randomUUID();
         charge(reservationId, "35.00", "SUCCESS");
@@ -94,6 +110,7 @@ class PaymentControllerTest {
 
     private ResultActions charge(UUID reservationId, String amount, String scenario) throws Exception {
         return mvc.perform(post("/payments/charge")
+                .header("X-Internal-Key", "cle-de-test")
                 .header("Idempotency-Key", reservationId.toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
