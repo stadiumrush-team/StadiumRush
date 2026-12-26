@@ -1,0 +1,41 @@
+server:
+  port: 8084
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:5432/payment_db
+    username: stadiumrush
+    password: ${POSTGRES_PASSWORD:stadiumrush}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      properties:
+        # Ne pas bloquer la publication pendant une minute si Kafka est arrêté
+        max.block.ms: 5000
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/stadiumrush}
+
+payment:
+  simulation:
+    # Scénario utilisé quand la demande n'en précise pas (modifiable par l'ADMIN)
+    default-scenario: SUCCESS
+    # Doit dépasser le timeout de booking-service (5s) pour simuler une réponse lente
+    slow-delay: 8s
+  # Un paiement resté en cours plus longtemps (service redémarré) redevient payable.
+  # Doit rester supérieur à slow-delay.
+  stale-after: 1m
+  stale-check-interval: 15s
+  kafka:
+    # Désactivé tant que Kafka n'est pas lancé dans compose.yaml
+    enabled: ${PAYMENT_KAFKA_ENABLED:false}
+    publish-interval: 1s
+  security:
+    # Désactivable en local sans Keycloak : PAYMENT_SECURITY_ENABLED=false
+    enabled: ${PAYMENT_SECURITY_ENABLED:true}
