@@ -17,3 +17,7 @@ Config Server uses the YAML files bundled under its `config-repo` resource direc
 Eureka lists services that actually register. Config Server and Gateway register once running. Gateway has no business routes yet.
 
 For a build without Docker, run `mvn -B -ntp verify` from the root. Start the packaged JARs in this order in separate terminals: Config Server, Discovery, Gateway. Defaults use localhost.
+
+Internal endpoints (`/internal/**` on Booking and Seat, `POST /payments/charge`) require a shared key in the `X-Internal-Key` header. Set the same `INTERNAL_API_KEY` for `booking-service`, `seat-service`, `payment-service` and `ticket-service`. The default value is for local development only.
+
+Seat Service checks Keycloak tokens like the other services: preparing seats and viewing occupancy need the `ADMIN` role, and the seat plan stays public. Without Keycloak, set `SEAT_SECURITY_ENABLED=false`.

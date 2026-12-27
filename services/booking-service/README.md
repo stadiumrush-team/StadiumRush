@@ -14,7 +14,7 @@ Responsable : **Hamza El Kalbi**.
   - Service indisponible → `503 Service Unavailable`, réservation maintenue `PENDING_PAYMENT` tant que le blocage est actif.
   - Paiement réussi après expiration du blocage (`409` côté `seat-service` ou `lockExpiresAt` dépassé) → statut `REFUND_REQUIRED` + événement `booking-refund-requested` (aucune double vente).
 - **Expiration automatique (`F06`)** : écoute l'événement Kafka `seat-released` et dispose d'un scheduler de sécurité (`booking.expiry-interval`, 15s par défaut).
-- **Sécurité** : JWT Keycloak (rôles `CLIENT`, `FAN`, `ADMIN`), contrôle strict de propriété (un client ne voit/modifie que ses réservations). Désactivable en dev local via `BOOKING_SECURITY_ENABLED=false`.
+- **Sécurité** : JWT Keycloak (rôles `CLIENT`, `FAN`, `ADMIN`), contrôle strict de propriété (un client ne voit/modifie que ses réservations). Les routes `/internal/**` exigent la clé partagée `INTERNAL_API_KEY`, envoyée dans l'en-tête `X-Internal-Key`. Désactivable en dev local via `BOOKING_SECURITY_ENABLED=false`.
 
 ## Endpoints REST
 

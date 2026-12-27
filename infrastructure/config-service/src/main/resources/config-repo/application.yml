@@ -4,3 +4,8 @@ eureka:
   client:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+
+internal:
+  # Clé partagée entre les services pour les endpoints internes (/internal/** et /payments/charge).
+  # La valeur par défaut ne sert qu'en développement : définir INTERNAL_API_KEY ailleurs.
+  api-key: ${INTERNAL_API_KEY:stadiumrush-internal-dev}

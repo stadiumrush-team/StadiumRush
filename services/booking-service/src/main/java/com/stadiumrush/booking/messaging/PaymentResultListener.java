@@ -33,7 +33,8 @@ public class PaymentResultListener {
             return;
         }
         try {
-            bookingService.confirmAfterPayment(event.reservationId(), event.paymentReference());
+            bookingService.confirmAfterPaymentEvent(
+                    event.reservationId(), event.paymentReference(), event.amount(), event.currency());
             log.info("Réservation {} confirmée après événement payment-completed", event.reservationId());
         } catch (BookingConflictException e) {
             // Cas F06 déjà enregistré en REFUND_REQUIRED ou réservation non confirmable

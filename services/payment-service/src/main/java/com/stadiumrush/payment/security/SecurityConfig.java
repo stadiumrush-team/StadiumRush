@@ -23,13 +23,13 @@ public class SecurityConfig {
 
     @Bean
     @ConditionalOnProperty(name = "payment.security.enabled", havingValue = "true", matchIfMissing = true)
-    SecurityFilterChain securedFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securedFilterChain(HttpSecurity http, InternalApiKey internalApiKey) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // Appelé par booking-service sans jeton (non exposé par le Gateway)
-                        .requestMatchers(HttpMethod.POST, "/payments/charge").permitAll()
+                        // Appelé par booking-service, qui fixe le montant : clé partagée obligatoire
+                        .requestMatchers(HttpMethod.POST, "/payments/charge").access(internalApiKey.required())
                         .requestMatchers("/payments/admin/**").hasRole("ADMIN")
                         // Supporte CLIENT (realm Keycloak) et FAN (cahier des charges), plus ADMIN
                         .requestMatchers("/payments/**").hasAnyRole("CLIENT", "FAN", "ADMIN")

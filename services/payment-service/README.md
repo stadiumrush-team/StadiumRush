@@ -24,7 +24,7 @@ Sans scénario dans la demande, le scénario par défaut choisi par l'administra
 
 | Méthode | Chemin | Rôle | Description |
 |---|---|---|---|
-| `POST` | `/payments/charge` | Inter-services | Débite une réservation (`Idempotency-Key` supporté). Non exposé par le Gateway |
+| `POST` | `/payments/charge` | Inter-services | Débite une réservation (`Idempotency-Key` supporté). Non exposé par le Gateway, clé `X-Internal-Key` obligatoire |
 | `GET` | `/payments/me` | `CLIENT`/`FAN`/`ADMIN` | Paiements du client connecté |
 | `GET` | `/payments/{id}` | Propriétaire / `ADMIN` | Résultat d'un paiement |
 | `GET` | `/payments/reservation/{reservationId}` | Propriétaire / `ADMIN` | Paiement d'une réservation |

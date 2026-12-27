@@ -1,5 +1,7 @@
 package com.stadiumrush.ticket.web;
 
+import com.stadiumrush.ticket.domain.TicketExceptions.BookingNotConfirmedException;
+import com.stadiumrush.ticket.domain.TicketExceptions.BookingServiceUnavailableException;
 import com.stadiumrush.ticket.domain.TicketExceptions.TicketAccessDeniedException;
 import com.stadiumrush.ticket.domain.TicketExceptions.TicketAlreadyUsedException;
 import com.stadiumrush.ticket.domain.TicketExceptions.TicketNotFoundException;
@@ -20,6 +22,16 @@ public class ApiExceptionHandler {
     @ExceptionHandler(TicketAlreadyUsedException.class)
     public ProblemDetail handleAlreadyUsed(TicketAlreadyUsedException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(BookingNotConfirmedException.class)
+    public ProblemDetail handleNotConfirmed(BookingNotConfirmedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(BookingServiceUnavailableException.class)
+    public ProblemDetail handleBookingUnavailable(BookingServiceUnavailableException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
     }
 
     @ExceptionHandler(TicketAccessDeniedException.class)
