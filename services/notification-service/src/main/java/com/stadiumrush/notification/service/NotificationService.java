@@ -1,6 +1,6 @@
 package com.stadiumrush.notification.service;
 
-import com.stadiumrush.notification.RecipientLookup;
+import com.stadiumrush.notification.client.KeycloakClient;
 import com.stadiumrush.notification.model.Notification;
 import com.stadiumrush.notification.model.TicketIssued;
 import com.stadiumrush.notification.repository.NotificationRepository;
@@ -14,10 +14,10 @@ import org.springframework.stereotype.Service;
 public class NotificationService {
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
     private final NotificationRepository repository;
-    private final RecipientLookup recipients;
+    private final KeycloakClient recipients;
     private final EmailService emails;
 
-    public NotificationService(NotificationRepository repository, RecipientLookup recipients, EmailService emails) {
+    public NotificationService(NotificationRepository repository, KeycloakClient recipients, EmailService emails) {
         this.repository = repository;
         this.recipients = recipients;
         this.emails = emails;

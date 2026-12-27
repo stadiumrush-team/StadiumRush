@@ -1,5 +1,7 @@
 package com.stadiumrush.notification;
 
+import com.stadiumrush.notification.client.KeycloakClient;
+
 import com.stadiumrush.notification.messaging.TicketListener;
 import com.stadiumrush.notification.repository.NotificationRepository;
 import com.stadiumrush.notification.service.EmailService;
@@ -20,7 +22,7 @@ import static org.mockito.Mockito.*;
 
 class TicketNotificationTest {
     private final JavaMailSender mail = mock(JavaMailSender.class);
-    private final RecipientLookup recipients = mock(RecipientLookup.class);
+    private final KeycloakClient recipients = mock(KeycloakClient.class);
     private final JdbcTemplate db = new JdbcTemplate(new EmbeddedDatabaseBuilder().generateUniqueName(true)
             .setType(EmbeddedDatabaseType.H2).addScript("schema.sql").build());
     private final NotificationRepository repository = new NotificationRepository(db);
