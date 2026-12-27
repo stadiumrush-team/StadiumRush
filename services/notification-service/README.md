@@ -1,7 +1,27 @@
 # Notification Service
 
 Java 21, Maven, RabbitMQ, Keycloak and SMTP. Run one instance with its own persistent H2 data directory.
-This worker has no public HTTP endpoint. Build it separately from the root Maven project.
+Build this service separately from the root Maven project.
+
+## Follow one ticket through the code
+
+1. `messaging/TicketListener` reads a RabbitMQ message such as ticket SR-001 for customer 42.
+2. `service/NotificationService.register` asks `repository/NotificationRepository` to save it once.
+3. `scheduler/DeliveryScheduler` calls `NotificationService.deliverPending` every five seconds.
+4. `client/KeycloakClient` looks up the customer's verified address. `service/EmailService` sends the email.
+5. The repository marks the notification as sent or saves a retry time.
+
+The `model` folder contains the ticket message and notification data. The `dto` folder describes
+the JSON returned by other services. RabbitMQ queue names and bindings live in `config/RabbitQueues`.
+
+When the optional importer is enabled, `scheduler/TicketImportScheduler` uses `client/TicketClient`
+to read Match and Ticket, then `messaging/TicketPublisher` sends the message for step 1.
+
+## Check that the app responds
+
+Open http://localhost:8086/notifications/health or change the port with `NOTIFICATION_PORT`.
+`controller/NotificationController` returns `{"status":"UP"}` when HTTP is responding.
+This check does not test RabbitMQ, Keycloak or email delivery. Only RabbitMQ starts the confirmation flow.
 
 ## Local setup
 
