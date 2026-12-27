@@ -33,3 +33,7 @@ notification:
   client-id: ${KEYCLOAK_CLIENT_ID:notification-service}
   client-secret: ${KEYCLOAK_CLIENT_SECRET}
   mail-from: ${NOTIFICATION_MAIL_FROM:stadiumrush@example.invalid}
+  import-enabled: ${TICKET_IMPORT_ENABLED:false}
+  import-since: ${TICKET_IMPORT_SINCE:}
+  matches-url: ${MATCH_SERVICE_URL:http://localhost:8081}
+  tickets-url: ${TICKET_SERVICE_URL:http://localhost:8085}
