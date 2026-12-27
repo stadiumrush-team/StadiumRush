@@ -10,7 +10,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 
 @Component
-class RecipientLookup {
+public class RecipientLookup {
     private final RestClient client;
     private final String realm;
     private final String clientId;
@@ -47,7 +47,7 @@ class RecipientLookup {
         return response.access_token();
     }
 
-    Optional<String> emailFor(String userId) {
+    public Optional<String> emailFor(String userId) {
         String token = token();
         var user = client.get().uri("/admin/realms/{realm}/users/{id}", realm, userId)
                 .headers(h -> h.setBearerAuth(token)).retrieve().body(User.class);

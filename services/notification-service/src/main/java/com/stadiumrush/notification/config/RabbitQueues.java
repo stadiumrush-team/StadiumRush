@@ -1,4 +1,4 @@
-package com.stadiumrush.notification;
+package com.stadiumrush.notification.config;
 
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Declarables;
@@ -8,8 +8,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-class RabbitQueues {
-    static final String TICKET_QUEUE = "notification.ticket-issued";
+public class RabbitQueues {
+    public static final String TICKET_QUEUE = "notification.ticket-issued";
     static final String REVIEW_QUEUE = "notification.ticket-issued.review";
 
     @Bean

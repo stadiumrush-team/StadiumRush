@@ -1,5 +1,7 @@
 package com.stadiumrush.notification;
 
+import com.stadiumrush.notification.repository.NotificationRepository;
+import com.stadiumrush.notification.model.TicketIssued;
 import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,13 +22,13 @@ class TicketImporter {
     private final RestClient tickets;
     private final Instant since;
     private final RecipientLookup identity;
-    private final TicketNotification notifications;
+    private final NotificationRepository notifications;
     private final RabbitTemplate rabbit;
 
     TicketImporter(@Value("${notification.matches-url}") String matchesUrl,
                    @Value("${notification.tickets-url}") String ticketsUrl,
                    @Value("${notification.import-since}") String since,
-                   RecipientLookup identity, TicketNotification notifications, RabbitTemplate rabbit) {
+                   RecipientLookup identity, NotificationRepository notifications, RabbitTemplate rabbit) {
         this.matches = RecipientLookup.http(matchesUrl);
         this.tickets = RecipientLookup.http(ticketsUrl);
         this.since = Instant.parse(since);
@@ -48,8 +50,8 @@ class TicketImporter {
                             .headers(h -> h.setBearerAuth(token)).retrieve().body(Ticket[].class);
                     if (issued == null) continue;
                     for (Ticket ticket : issued) {
-                        if (ticket.eligible(since) && !notifications.recorded(ticket.ticketCode())) {
-                            var event = new TicketNotification.TicketIssued(ticket.userId(), ticket.ticketCode());
+                        if (ticket.eligible(since) && !notifications.exists(ticket.ticketCode())) {
+                            var event = new TicketIssued(ticket.userId(), ticket.ticketCode());
                             rabbit.convertAndSend("stadiumrush.events", "ticket.issued", json.writeValueAsString(event));
                         }
                     }
