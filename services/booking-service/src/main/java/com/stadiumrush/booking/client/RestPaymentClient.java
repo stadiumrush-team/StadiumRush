@@ -26,6 +26,7 @@ public class RestPaymentClient implements PaymentClient {
             @Value("${booking.payment-service.url:http://localhost:8084}") String baseUrl,
             @Value("${booking.payment-service.charge-path:/payments/charge}") String chargePath,
             @Value("${booking.payment-service.timeout:5s}") Duration timeout,
+            @Value("${internal.api-key}") String internalApiKey,
             CircuitBreakerFactory<?, ?> circuitBreakerFactory) {
         this.chargePath = chargePath;
         this.circuitBreakerFactory = circuitBreakerFactory;
@@ -34,6 +35,7 @@ public class RestPaymentClient implements PaymentClient {
         factory.setReadTimeout(timeout);
         this.restClient = RestClient.builder()
                 .baseUrl(baseUrl)
+                .defaultHeader("X-Internal-Key", internalApiKey)
                 .requestFactory(factory)
                 .build();
     }
@@ -80,6 +82,9 @@ public class RestPaymentClient implements PaymentClient {
                 default -> new PaymentResult(PaymentOutcome.UNAVAILABLE, reference,
                         message != null ? message : "Statut de paiement inattendu : " + status);
             };
+        } catch (HttpClientErrorException.Unauthorized | HttpClientErrorException.Forbidden e) {
+            // Clé interne absente ou différente : rien n'a été débité, ce n'est pas un refus de la banque
+            throw e;
         } catch (HttpClientErrorException e) {
             log.info("Paiement refusé (HTTP {}) pour la réservation {}",
                     e.getStatusCode().value(), request.reservationId());

@@ -21,6 +21,9 @@ eureka:
   client:
     enabled: false
 
+internal:
+  api-key: cle-de-test
+
 payment:
   simulation:
     slow-delay: 1s

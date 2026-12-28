@@ -10,7 +10,8 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 // Client OpenFeign vers les endpoints internes du Seat Service (/internal/seats)
-@FeignClient(name = "seat-service", url = "${booking.seat-service.url:}")
+@FeignClient(name = "seat-service", url = "${booking.seat-service.url:}",
+        configuration = InternalApiKeyInterceptor.class)
 public interface SeatServiceClient {
 
     @GetMapping("/internal/seats/{seatId}")

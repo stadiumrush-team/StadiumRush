@@ -4,6 +4,7 @@ import com.stadiumrush.booking.domain.BookingService;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 import static org.mockito.Mockito.mock;
@@ -42,7 +43,7 @@ class BookingListenersTest {
                 {"reservationId":"%s","paymentReference":"PAY-2","reason":"Carte expirée"}
                 """.formatted(res2));
 
-        verify(service).confirmAfterPayment(res1, "PAY-1");
+        verify(service).confirmAfterPaymentEvent(res1, "PAY-1", new BigDecimal("35.00"), "EUR");
         verify(service).handlePaymentFailure(res2, "PAY-2", "Carte expirée");
     }
 }
