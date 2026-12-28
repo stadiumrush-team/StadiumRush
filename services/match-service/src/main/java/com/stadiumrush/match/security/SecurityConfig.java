@@ -28,9 +28,11 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // Les règles d'accès (l'ordre est important)
                 .authorizeHttpRequests(auth -> auth
+                        // Rapports de ventes : seulement ADMIN, même en lecture
+                        .requestMatchers(HttpMethod.GET, "/matches/*/sales-reports").hasRole("ADMIN")
                         // Lire les matchs : ouvert à tout le monde
                         .requestMatchers(HttpMethod.GET, "/matches/**").permitAll()
-                        // Créer ou modifier : seulement ADMIN
+                        // Créer, modifier, lancer le Job : seulement ADMIN
                         .requestMatchers("/matches/**").hasRole("ADMIN")
                         // Tout le reste : il faut un jeton valide
                         .anyRequest().authenticated())
