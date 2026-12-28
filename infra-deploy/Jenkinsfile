@@ -1,0 +1,79 @@
+// Pipeline de déploiement : récupère les images du registry, puis docker compose up -d.
+// Lancé automatiquement par les pipelines backend et frontend.
+pipeline {
+    agent any
+
+    parameters {
+        string(name: 'FRONTEND_TAG', defaultValue: 'latest', description: 'Version de l\'image frontend')
+        string(name: 'BACKEND_TAG', defaultValue: 'latest', description: 'Version des images backend et config')
+        booleanParam(name: 'DONNEES_DEMO', defaultValue: true, description: 'Ajoute deux matchs si la base est vide')
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        skipDefaultCheckout()
+        timeout(time: 15, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+
+    environment {
+        POSTGRES_PASSWORD = credentials('postgres-password')
+        COMPOSE_FILE = 'infra-deploy/docker-compose.yml'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Récupérer les images') {
+            steps {
+                script {
+                    def code = sh(returnStatus: true, script: '''
+                        code=0
+                        docker compose pull > pull.log 2>&1 || code=$?
+                        cat pull.log
+                        exit $code
+                    ''')
+                    env.IMAGES_PRETES = "${code == 0}"
+                    if (code != 0) {
+                        // Au premier lancement, l'autre pipeline n'a peut-être pas encore publié son image
+                        if (readFile('pull.log') =~ /(?i)not found|manifest unknown|does not exist/) {
+                            currentBuild.result = 'NOT_BUILT'
+                            echo 'Une image manque dans le registry : déploiement reporté au prochain push.'
+                        } else {
+                            error 'Impossible de récupérer les images'
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Déployer') {
+            when { environment name: 'IMAGES_PRETES', value: 'true' }
+            steps {
+                // --wait : attend que tous les conteneurs soient en bonne santé
+                sh 'docker compose up -d --wait --wait-timeout 300'
+                script {
+                    if (params.DONNEES_DEMO) {
+                        sh 'docker compose exec -T db psql -v ON_ERROR_STOP=1 -U stadiumrush -d match_db < infra-deploy/demo.sql'
+                    }
+                }
+            }
+        }
+
+        stage('Vérifier') {
+            when { environment name: 'IMAGES_PRETES', value: 'true' }
+            steps {
+                // Passe par le frontend, le backend et la base
+                sh '''
+                    docker compose ps
+                    docker compose exec -T frontend wget -qO- http://127.0.0.1/matches
+                '''
+            }
+        }
+    }
+}

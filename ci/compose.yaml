@@ -1,0 +1,32 @@
+name: stadiumrush-docker-ci
+services:
+  jenkins:
+    build: .
+    image: stadiumrush-jenkins-docker:local
+    environment:
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?Copier .env.example vers .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copier .env.example vers .env}
+      REGISTRY: ${REGISTRY:-docker.io}
+      DOCKERHUB_USER: ${DOCKERHUB_USER:?Copier .env.example vers .env}
+      DOCKERHUB_TOKEN: ${DOCKERHUB_TOKEN:?Copier .env.example vers .env}
+    ports:
+      - "127.0.0.1:8092:8080"
+    # Jenkins pilote le Docker de la machine. À réserver à un poste local :
+    # l'accès au socket donne tous les droits sur Docker.
+    group_add: ["0"]
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  # Registry local, pour tester sans Docker Hub : docker compose --profile local up -d
+  registry:
+    image: registry:2
+    profiles: ["local"]
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - registry_data:/var/lib/registry
+
+volumes:
+  jenkins_home:
+  registry_data:

@@ -1,0 +1,77 @@
+// Pipeline du backend : JAR -> tests -> images Docker -> registry -> déploiement.
+// REGISTRY et DOCKERHUB_USER sont définis dans Jenkins (voir ci/README.md).
+pipeline {
+    agent any
+
+    environment {
+        IMAGE_BACKEND = "${REGISTRY}/${DOCKERHUB_USER}/stadiumrush-backend"
+        IMAGE_CONFIG  = "${REGISTRY}/${DOCKERHUB_USER}/stadiumrush-config"
+        MAVEN_OPTS = '-Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1'
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        skipDefaultCheckout()
+        timeout(time: 30, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                script {
+                    // Version de l'image : numéro du build + commit
+                    env.VERSION = "${env.BUILD_NUMBER}-${checkout(scm).GIT_COMMIT.take(7)}"
+                }
+            }
+        }
+
+        stage('Artifacts et tests') {
+            steps {
+                sh 'mvn -B -ntp clean package'
+                archiveArtifacts artifacts: '**/target/*.jar', fingerprint: true
+            }
+            post {
+                always {
+                    junit testResults: '**/target/surefire-reports/*.xml', allowEmptyResults: true
+                }
+            }
+        }
+
+        stage('Images Docker') {
+            steps {
+                sh '''
+                    docker build -f backend/Dockerfile --build-arg JAR=match-service-0.1.0-SNAPSHOT.jar \
+                        -t "$IMAGE_BACKEND:$VERSION" -t "$IMAGE_BACKEND:latest" services/match-service/target
+                    docker build -f backend/Dockerfile --build-arg JAR=config-service.jar \
+                        -t "$IMAGE_CONFIG:$VERSION" -t "$IMAGE_CONFIG:latest" infrastructure/config-service/target
+                '''
+            }
+        }
+
+        stage('Push') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub', usernameVariable: 'HUB_USER', passwordVariable: 'HUB_TOKEN')]) {
+                    sh 'echo "$HUB_TOKEN" | docker login "$REGISTRY" -u "$HUB_USER" --password-stdin'
+                }
+                sh '''
+                    for image in "$IMAGE_BACKEND" "$IMAGE_CONFIG"; do
+                        docker push "$image:$VERSION"
+                        docker push "$image:latest"
+                    done
+                '''
+            }
+            post {
+                always { sh 'docker logout "$REGISTRY"' }
+            }
+        }
+
+        stage('Lancer le déploiement') {
+            steps {
+                build job: 'stadiumrush-deploy', wait: false,
+                      parameters: [string(name: 'BACKEND_TAG', value: env.VERSION)]
+            }
+        }
+    }
+}

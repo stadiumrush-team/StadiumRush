@@ -1,0 +1,71 @@
+# Déploiement global : uniquement des images du registry, aucune compilation ici.
+name: stadiumrush-prod
+services:
+  frontend:
+    image: ${REGISTRY:-docker.io}/${DOCKERHUB_USER:?}/stadiumrush-frontend:${FRONTEND_TAG:-latest}
+    container_name: frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4200:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    image: ${REGISTRY:-docker.io}/${DOCKERHUB_USER:?}/stadiumrush-backend:${BACKEND_TAG:-latest}
+    container_name: backend
+    mem_limit: 450m
+    environment:
+      CONFIG_SERVER_URL: http://config:8888
+      POSTGRES_HOST: db
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      # Pas d'annuaire Eureka dans ce déploiement
+      EUREKA_CLIENT_ENABLED: "false"
+      JAVA_TOOL_OPTIONS: -Xmx200m -XX:+UseSerialGC
+    depends_on:
+      config:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8081:8081"
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "echo > /dev/tcp/127.0.0.1/8081"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
+  config:
+    image: ${REGISTRY:-docker.io}/${DOCKERHUB_USER:?}/stadiumrush-config:${BACKEND_TAG:-latest}
+    container_name: config
+    mem_limit: 300m
+    environment:
+      EUREKA_CLIENT_ENABLED: "false"
+      JAVA_TOOL_OPTIONS: -Xmx96m -XX:+UseSerialGC
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "echo > /dev/tcp/127.0.0.1/8888"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
+  db:
+    image: postgres:15
+    container_name: db
+    environment:
+      POSTGRES_DB: match_db
+      POSTGRES_USER: stadiumrush
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stadiumrush -d match_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db_data:
