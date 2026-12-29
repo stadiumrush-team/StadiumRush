@@ -1,12 +1,14 @@
 package com.stadiumrush.notification;
 
+import com.stadiumrush.notification.client.KeycloakClient;
+
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class RecipientLookupTest {
+class KeycloakClientTest {
     @Test
     void usesServiceTokenAndOnlyReturnsVerifiedAddressesForTheRequestedUser() throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -31,7 +33,7 @@ class RecipientLookupTest {
         });
         server.start();
         try {
-            var lookup = new RecipientLookup("http://127.0.0.1:" + server.getAddress().getPort(),
+            var lookup = new KeycloakClient("http://127.0.0.1:" + server.getAddress().getPort(),
                     "stadiumrush", "notification-service", "test");
             assertEquals("fan@example.org", lookup.emailFor("1").orElseThrow());
             assertTrue(lookup.emailFor("2").isEmpty());
