@@ -97,10 +97,10 @@ public class TicketController {
                 .body(TicketResponse.from(result.ticket()));
     }
 
-    // Contrôle à l'entrée par le Steward (F10) : VALID -> USED, refus au second scan
+    // Contrôle à l'entrée par l'administrateur (F10) : VALID -> USED, refus au second scan
     @PostMapping("/validate")
     public TicketResponse validate(@Valid @RequestBody ValidateTicketRequest request) {
-        return TicketResponse.from(service.validate(request.code()));
+        return TicketResponse.from(service.validate(request.code(), request.matchId()));
     }
 
     private String resolveUser(Authentication authentication, String header, String userId) {

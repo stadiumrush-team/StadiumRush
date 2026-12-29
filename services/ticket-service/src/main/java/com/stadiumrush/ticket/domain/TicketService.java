@@ -9,6 +9,7 @@ import com.stadiumrush.ticket.domain.TicketExceptions.BookingServiceUnavailableE
 import com.stadiumrush.ticket.domain.TicketExceptions.TicketAccessDeniedException;
 import com.stadiumrush.ticket.domain.TicketExceptions.TicketAlreadyUsedException;
 import com.stadiumrush.ticket.domain.TicketExceptions.TicketNotFoundException;
+import com.stadiumrush.ticket.domain.TicketExceptions.WrongMatchException;
 import feign.FeignException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -28,6 +31,8 @@ import java.util.UUID;
 public class TicketService {
 
     private static final Logger log = LoggerFactory.getLogger(TicketService.class);
+    private static final DateTimeFormatter SCAN_TIME =
+            DateTimeFormatter.ofPattern("dd/MM/yyyy 'à' HH:mm").withZone(ZoneId.systemDefault());
 
     private final TicketRepository repository;
     private final ObjectProvider<MatchServiceClient> matchClientProvider;
@@ -111,6 +116,12 @@ public class TicketService {
     // Contrôle à l'entrée (F10) : un billet valide passe à USED, un second scan est refusé
     @Transactional
     public Ticket validate(String codeOrQr) {
+        return validate(codeOrQr, null);
+    }
+
+    // matchId : le match contrôlé à cette entrée. Le billet d'un autre match est refusé sans être utilisé.
+    @Transactional
+    public Ticket validate(String codeOrQr, Long matchId) {
         if (codeOrQr == null || codeOrQr.isBlank()) {
             throw new TicketNotFoundException("Code billet invalide");
         }
@@ -118,8 +129,11 @@ public class TicketService {
         Ticket ticket = repository.findByQrCodeOrTicketCode(normalized, normalized.toUpperCase(Locale.ROOT))
                 .orElseThrow(() -> new TicketNotFoundException("Billet introuvable pour ce QR code"));
 
+        if (matchId != null && !matchId.equals(ticket.getMatchId())) {
+            throw new WrongMatchException("Ce billet est pour un autre match : " + ticket.getMatchLabel());
+        }
         if (ticket.getStatus() == TicketStatus.USED) {
-            throw new TicketAlreadyUsedException("Billet déjà utilisé le " + ticket.getValidatedAt());
+            throw new TicketAlreadyUsedException("Billet déjà utilisé le " + SCAN_TIME.format(ticket.getValidatedAt()));
         }
         if (ticket.getStatus() == TicketStatus.CANCELLED) {
             throw new TicketAlreadyUsedException("Billet annulé et invalide");
