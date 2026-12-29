@@ -1,49 +1,74 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { MatchPriceResponse, MatchResponse, SeatPlanResponse } from './match.models';
-
-export class MatchApiError extends Error {
-  constructor(message: string, readonly status: number, readonly offline = false) {
-    super(message);
-    this.name = 'MatchApiError';
-  }
-}
+import { AdminMatch, Match, MatchForm, SalesReport, SectionPrice, Stadium, StadiumSection } from './match.models';
 
 @Injectable({ providedIn: 'root' })
 export class MatchService {
   private readonly http = inject(HttpClient);
 
-  async getMatches(): Promise<MatchResponse[]> {
-    try {
-      return await firstValueFrom(this.http.get<MatchResponse[]>('/matches'));
-    } catch (error) {
-      throw this.toError(error, 'Impossible de charger les matchs.');
-    }
+  // ===== Client =====
+
+  list(): Promise<Match[]> {
+    return firstValueFrom(this.http.get<Match[]>('/matches'));
   }
 
-  async getPrices(matchId: number): Promise<MatchPriceResponse[]> {
-    try {
-      return await firstValueFrom(this.http.get<MatchPriceResponse[]>(`/matches/${matchId}/prices`));
-    } catch (error) {
-      throw this.toError(error, 'Tarifs indisponibles.');
-    }
+  get(id: number): Promise<Match> {
+    return firstValueFrom(this.http.get<Match>(`/matches/${id}`));
   }
 
-  async getSeatPlan(matchId: number): Promise<SeatPlanResponse> {
-    try {
-      return await firstValueFrom(this.http.get<SeatPlanResponse>(`/seats/matches/${matchId}`));
-    } catch (error) {
-      throw this.toError(error, 'Plan du stade indisponible.');
-    }
+  prices(id: number): Promise<SectionPrice[]> {
+    return firstValueFrom(this.http.get<SectionPrice[]>(`/matches/${id}/prices`));
   }
 
-  private toError(error: unknown, fallback: string): MatchApiError {
-    if (error instanceof HttpErrorResponse) {
-      const detail = (error.error as { detail?: string } | null)?.detail;
-      const offline = error.status === 0 || ([500, 502, 503, 504].includes(error.status) && !detail);
-      return new MatchApiError(detail || (offline ? 'API indisponible.' : fallback), error.status, offline);
-    }
-    return new MatchApiError(fallback, 0, true);
+  // ===== Administrateur =====
+
+  listForAdmin(): Promise<AdminMatch[]> {
+    return firstValueFrom(this.http.get<AdminMatch[]>('/matches/admin'));
+  }
+
+  getForAdmin(id: number): Promise<AdminMatch> {
+    return firstValueFrom(this.http.get<AdminMatch>(`/matches/admin/${id}`));
+  }
+
+  create(form: MatchForm, stadiumId: number): Promise<Match> {
+    return firstValueFrom(this.http.post<Match>('/matches', { ...form, stadiumId }));
+  }
+
+  update(id: number, form: MatchForm): Promise<Match> {
+    return firstValueFrom(this.http.put<Match>(`/matches/${id}`, form));
+  }
+
+  setPrice(id: number, sectionId: number, price: number, currency = 'MAD'): Promise<SectionPrice> {
+    return firstValueFrom(this.http.put<SectionPrice>(`/matches/${id}/prices`, { sectionId, price, currency }));
+  }
+
+  setSalesPeriod(id: number, openAt: string, closeAt: string): Promise<Match> {
+    return firstValueFrom(this.http.put<Match>(`/matches/${id}/sales-period`, { openAt, closeAt }));
+  }
+
+  openSales(id: number): Promise<Match> {
+    return firstValueFrom(this.http.post<Match>(`/matches/${id}/open-sales`, null));
+  }
+
+  closeSales(id: number): Promise<Match> {
+    return firstValueFrom(this.http.post<Match>(`/matches/${id}/close-sales`, null));
+  }
+
+  /** Lance le traitement Spring Batch, qui calcule un rapport par match publié. Renvoie « Job COMPLETED ». */
+  runSalesReports(): Promise<string> {
+    return firstValueFrom(this.http.post('/matches/sales-reports/run', null, { responseType: 'text' }));
+  }
+
+  salesReports(id: number): Promise<SalesReport[]> {
+    return firstValueFrom(this.http.get<SalesReport[]>(`/matches/${id}/sales-reports`));
+  }
+
+  stadiums(): Promise<Stadium[]> {
+    return firstValueFrom(this.http.get<Stadium[]>('/stadiums'));
+  }
+
+  createStadium(stadium: { name: string; city: string; sections: StadiumSection[] }): Promise<Stadium> {
+    return firstValueFrom(this.http.post<Stadium>('/stadiums', stadium));
   }
 }

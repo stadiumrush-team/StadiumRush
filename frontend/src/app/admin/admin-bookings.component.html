@@ -1,0 +1,74 @@
+<div class="page-head">
+  <h1 id="bookings-title">Réservations</h1>
+  <button type="button" class="btn btn-quiet" [disabled]="result.isLoading()" (click)="result.reload()">Actualiser</button>
+</div>
+
+<div class="filters">
+  <div class="field">
+    <label for="filter-match">Match</label>
+    <select id="filter-match" #matchFilter (change)="filter({ match: matchFilter.value || null })">
+      <option value="" [selected]="!match()">Tous les matchs</option>
+      @if (matchList.hasValue()) {
+        @for (item of matchList.value(); track item.match.id) {
+          <option [value]="item.match.id" [selected]="item.match.id === match()">{{ matchName(item.match) }}</option>
+        }
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="filter-status">État</label>
+    <select id="filter-status" #statusFilter (change)="filter({ etat: statusFilter.value || null })">
+      <option value="" [selected]="!etat()">Tous les états</option>
+      @for (status of statuses; track status) { <option [value]="status" [selected]="status === etat()">{{ labels[status].text }}</option> }
+    </select>
+  </div>
+</div>
+
+@if (result.error()) {
+  <div class="notice notice-bad" role="alert">
+    Les réservations ne se chargent pas pour le moment.
+    <button type="button" class="btn btn-quiet btn-sm" (click)="result.reload()">Réessayer</button>
+  </div>
+} @else if (!result.hasValue()) {
+  <p class="loading" role="status">Chargement des réservations…</p>
+} @else {
+  @let found = result.value();
+  <div class="table-wrap">
+    <table class="data-table" aria-labelledby="bookings-title">
+      <thead><tr><th>Client</th><th>Match et place</th><th>Date</th><th>État</th><th class="num">Montant</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        @for (booking of found.items; track booking.id) {
+          <tr [class.is-selected]="booking.id === openId()">
+            <th scope="row"><app-customer-name [userId]="booking.customerId" /></th>
+            <td data-label="Match et place">{{ nameOf(booking.matchId) }} <small>{{ booking.seatLabel }}</small></td>
+            <td data-label="Date">{{ booking.createdAt | date: 'd MMM yyyy, HH:mm' }}</td>
+            <td data-label="État"><app-status-label [status]="labels[booking.status]" /></td>
+            <td data-label="Montant" class="num">{{ booking.amount | money: booking.currency }}</td>
+            <td class="cell-action">
+              @if (booking.status === 'PENDING_PAYMENT') { <button type="button" class="btn btn-quiet btn-sm" (click)="cancel(booking)">Annuler</button> }
+              <button type="button" class="btn btn-quiet btn-sm" [attr.aria-expanded]="booking.id === openId()" (click)="toggle(booking.id)">Suivi</button>
+            </td>
+          </tr>
+          @if (booking.id === openId()) {
+            <tr class="row-detail">
+              <td colspan="6">
+                @if (followUp.hasValue()) {
+                  <app-booking-tracking [booking]="booking" [payment]="followUp.value().payment" [ticket]="followUp.value().ticket" [delivery]="followUp.value().delivery" />
+                } @else { <p class="loading" role="status">Chargement du suivi…</p> }
+              </td>
+            </tr>
+          }
+        } @empty {
+          <tr><td colspan="6">Aucune réservation ne correspond à ces filtres.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (found.pages > 1) {
+    <nav class="pager" aria-label="Pages">
+      <button type="button" class="btn btn-quiet btn-sm" [disabled]="page() === 0" (click)="page.set(page() - 1)">Précédente</button>
+      <span>Page {{ found.page + 1 }} sur {{ found.pages }}, {{ found.total }} réservations</span>
+      <button type="button" class="btn btn-quiet btn-sm" [disabled]="page() + 1 >= found.pages" (click)="page.set(page() + 1)">Suivante</button>
+    </nav>
+  }
+}

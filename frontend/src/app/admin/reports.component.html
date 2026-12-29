@@ -1,0 +1,65 @@
+<div class="page-head">
+  <h1 id="reports-title">Rapports de ventes</h1>
+  <button type="button" class="btn btn-primary" [disabled]="running()" (click)="run()">{{ running() ? 'Calcul en cours…' : 'Calculer les rapports' }}</button>
+</div>
+<p class="lead-text">Chaque calcul garde une photo des ventes à un moment donné. Les anciens rapports restent consultables.</p>
+
+@if (rows.error()) {
+  <div class="notice notice-bad" role="alert">
+    Les rapports ne se chargent pas pour le moment.
+    <button type="button" class="btn btn-quiet btn-sm" (click)="rows.reload()">Réessayer</button>
+  </div>
+} @else if (!rows.hasValue()) {
+  <p class="loading" role="status">Chargement des rapports…</p>
+} @else {
+  <div class="table-wrap">
+    <table class="data-table" aria-labelledby="reports-title">
+      <thead><tr><th>Match</th><th>Période couverte</th><th class="num">Vendues</th><th class="num">Montant</th><th class="num">En attente</th><th class="num">Annulées</th><th><span class="visually-hidden">Action</span></th></tr></thead>
+      <tbody>
+        @for (row of rows.value(); track row.match.id) {
+          @let last = row.reports[0];
+          <tr [class.is-selected]="row.match.id === openMatch()">
+            <th scope="row">{{ matchName(row.match) }}</th>
+            @if (last) {
+              <td data-label="Période">
+                @if (notStarted(last)) { Ventes pas encore ouvertes }
+                @else { {{ last.periodStart | date: 'd MMM' }} au {{ last.periodEnd | date: 'd MMM yyyy' }} }
+                <small>Calculé le {{ last.generatedAt | date: "d MMM yyyy 'à' HH:mm" }}</small>
+              </td>
+              <td data-label="Vendues" class="num">{{ last.soldCount }}</td>
+              <td data-label="Montant" class="num">{{ last.confirmedRevenue | money }}</td>
+              <td data-label="En attente" class="num">{{ last.pendingPayments }}</td>
+              <td data-label="Annulées" class="num">{{ last.cancelledPayments }}</td>
+              <td class="cell-action">
+                @if (row.reports.length > 1) {
+                  <button type="button" class="btn btn-quiet btn-sm" [attr.aria-expanded]="row.match.id === openMatch()" (click)="toggle(row.match.id)">Historique</button>
+                }
+              </td>
+            } @else {
+              <td colspan="6">Pas encore de rapport</td>
+            }
+          </tr>
+          @if (row.match.id === openMatch()) {
+            @for (report of row.reports.slice(1); track report.id) {
+              <tr class="row-detail">
+                <td></td>
+                <td data-label="Période">
+                  @if (notStarted(report)) { Ventes pas encore ouvertes }
+                  @else { {{ report.periodStart | date: 'd MMM' }} au {{ report.periodEnd | date: 'd MMM yyyy' }} }
+                  <small>Calculé le {{ report.generatedAt | date: "d MMM yyyy 'à' HH:mm" }}</small>
+                </td>
+                <td data-label="Vendues" class="num">{{ report.soldCount }}</td>
+                <td data-label="Montant" class="num">{{ report.confirmedRevenue | money }}</td>
+                <td data-label="En attente" class="num">{{ report.pendingPayments }}</td>
+                <td data-label="Annulées" class="num">{{ report.cancelledPayments }}</td>
+                <td></td>
+              </tr>
+            }
+          }
+        } @empty {
+          <tr><td colspan="7">Aucun match publié. Un rapport est calculé pour chaque match dont les ventes ont ouvert.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

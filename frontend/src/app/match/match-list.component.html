@@ -1,0 +1,66 @@
+<section class="hero">
+  <div class="hero-image" aria-hidden="true"></div>
+  <div class="hero-content">
+    @if (featured(); as fixture) {
+      <h1 class="hero-teams"><span>{{ fixture.match.homeTeam }}</span><i class="visually-hidden"> contre </i><span>{{ fixture.match.awayTeam }}</span></h1>
+      <p class="hero-facts">
+        {{ fixture.match.kickoff | date: "EEEE d MMMM 'à' HH:mm" }}<br>
+        {{ fixture.match.stadiumName }}, {{ fixture.match.city }}
+      </p>
+      <a class="btn btn-primary btn-lg" [routerLink]="['/matchs', fixture.match.id]">
+        {{ auth.isAdmin() ? 'Voir le plan des places' : 'Choisir ma place' }}
+      </a>
+      @if (fixture.from; as from) { <p class="hero-price">Places à partir de {{ from.price | money: from.currency }}</p> }
+    } @else {
+      <h1>Le stade vous attend</h1>
+      <p class="hero-facts">Choisissez votre place sur le plan, payez, et présentez votre billet à l’entrée.</p>
+    }
+  </div>
+</section>
+
+<section class="page" aria-labelledby="fixtures-title">
+  <div class="page-head">
+    <h2 id="fixtures-title">Prochains matchs</h2>
+    <button type="button" class="btn btn-quiet" [disabled]="fixtures.isLoading()" (click)="fixtures.reload()">Actualiser</button>
+  </div>
+
+  @if (fixtures.error()) {
+    <div class="notice notice-bad" role="alert">
+      Les matchs ne se chargent pas pour le moment.
+      <button type="button" class="btn btn-quiet btn-sm" (click)="fixtures.reload()">Réessayer</button>
+    </div>
+  } @else if (!fixtures.hasValue()) {
+    <p class="loading" role="status">Chargement des matchs…</p>
+  } @else {
+    <ul class="fixtures">
+      @for (fixture of fixtures.value(); track fixture.match.id) {
+        @let match = fixture.match;
+        <li>
+          <a class="fixture" [class.is-muted]="fixture.state === 'closed'" [routerLink]="['/matchs', match.id]">
+            <span class="fixture-date">
+              <strong>{{ match.kickoff | date: 'd' }}</strong>
+              <span>{{ match.kickoff | date: 'MMM' }}</span>
+            </span>
+            <span class="fixture-main">
+              <span class="fixture-teams">{{ match.homeTeam }} – {{ match.awayTeam }}</span>
+              <span class="fixture-place">{{ match.kickoff | date: 'EEEE, HH:mm' }}, {{ match.stadiumName }} ({{ match.city }})</span>
+            </span>
+            <span class="fixture-sale">
+              <app-status-label [status]="labels[fixture.state]" />
+              @if (fixture.state === 'soon') { <small>Ouverture le {{ match.salesOpenAt | date: "d MMMM 'à' HH:mm" }}</small> }
+              @if (fixture.state === 'open') { <small>Jusqu’au {{ match.salesCloseAt | date: "d MMMM 'à' HH:mm" }}</small> }
+            </span>
+            <span class="fixture-price">
+              @if (fixture.from; as from) { <small>dès</small> {{ from.price | money: from.currency }} }
+            </span>
+          </a>
+        </li>
+      } @empty {
+        <li class="empty">
+          <h3>Aucun match programmé pour l’instant</h3>
+          <p>Les prochaines affiches apparaîtront ici dès leur mise en vente.</p>
+        </li>
+      }
+    </ul>
+  }
+</section>

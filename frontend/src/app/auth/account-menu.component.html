@@ -1,0 +1,25 @@
+@switch (auth.status()) {
+  @case ('loading') {
+    <span class="account-placeholder" role="status"><span class="visually-hidden">Vérification de la session…</span></span>
+  }
+  @case ('authenticated') {
+    @if (auth.user(); as user) {
+      <button type="button" class="account-trigger" [attr.aria-expanded]="open()" aria-controls="account-panel" (click)="open.update(value => !value)">
+        <span class="account-avatar" aria-hidden="true">{{ user.initials }}</span>
+        <span class="account-name">{{ user.displayName }}</span>
+      </button>
+      @if (open()) {
+        <div class="account-panel" id="account-panel">
+          <strong>{{ user.displayName }}</strong>
+          @if (user.email) { <span>{{ user.email }}</span> }
+          <span>{{ auth.isAdmin() ? 'Administrateur' : 'Client' }}</span>
+          <button type="button" class="btn btn-quiet" (click)="auth.logout()">Se déconnecter</button>
+        </div>
+      }
+    }
+  }
+  @default {
+    <button type="button" class="account-register" (click)="register()">Créer un compte</button>
+    <button type="button" class="btn btn-primary" (click)="login()">Se connecter</button>
+  }
+}

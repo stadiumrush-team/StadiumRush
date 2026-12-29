@@ -1,0 +1,42 @@
+<section class="page">
+  <div class="page-head">
+    <h1>Mes réservations</h1>
+    <button type="button" class="btn btn-quiet" [disabled]="rows.isLoading()" (click)="rows.reload()">Actualiser</button>
+  </div>
+
+  @if (rows.error()) {
+    <div class="notice notice-bad" role="alert">
+      Vos réservations ne se chargent pas pour le moment.
+      <button type="button" class="btn btn-quiet btn-sm" (click)="rows.reload()">Réessayer</button>
+    </div>
+  } @else if (!rows.hasValue()) {
+    <p class="loading" role="status">Chargement de vos réservations…</p>
+  } @else {
+    @for (group of groups(); track group.title) {
+      <h2 class="section-title">{{ group.title }}</h2>
+      <ul class="bookings">
+        @for (row of group.rows; track row.booking.id) {
+          @let booking = row.booking;
+          <li>
+            <a class="booking-row" [routerLink]="['/mes-reservations', booking.id]">
+              <span class="booking-main">
+                <strong>{{ title(row) }}</strong>
+                <span>{{ booking.seatLabel }}</span>
+                <small>Réservée le {{ booking.createdAt | date: "d MMMM 'à' HH:mm" }}</small>
+              </span>
+              <span class="booking-amount">{{ booking.amount | money: booking.currency }}</span>
+              <app-status-label [status]="labels[booking.status]" />
+              <span class="booking-action">{{ booking.status === 'PENDING_PAYMENT' ? 'Payer' : 'Voir le suivi' }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    } @empty {
+      <div class="empty">
+        <h2>Vous n’avez pas encore réservé</h2>
+        <p>Choisissez un match, puis votre place sur le plan du stade.</p>
+        <a class="btn btn-primary" routerLink="/">Voir les matchs</a>
+      </div>
+    }
+  }
+</section>

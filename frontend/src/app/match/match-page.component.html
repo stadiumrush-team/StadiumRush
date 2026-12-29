@@ -1,0 +1,98 @@
+<section class="page">
+  @if (notFound()) {
+    <h1>Ce match n’existe pas ou n’est plus en ligne</h1>
+    <a class="btn btn-primary" routerLink="/">Voir les prochains matchs</a>
+  } @else if (details.error()) {
+    <div class="notice notice-bad" role="alert">
+      Ce match ne se charge pas pour le moment.
+      <button type="button" class="btn btn-quiet btn-sm" (click)="details.reload()">Réessayer</button>
+    </div>
+  } @else if (!details.hasValue()) {
+    <p class="loading" role="status">Chargement du match…</p>
+  } @else {
+    @let match = details.value().match;
+    <header class="match-head">
+      <a class="back-link" routerLink="/">Tous les matchs</a>
+      <h1>{{ matchName(match) }}</h1>
+      <p class="lead-text">
+        {{ match.kickoff | date: "EEEE d MMMM yyyy 'à' HH:mm" }}, {{ match.stadiumName }}, {{ match.city }}
+      </p>
+      <app-status-label [status]="labels[state()]" />
+    </header>
+
+    @if (state() === 'soon') {
+      <div class="notice notice-wait">Les ventes ouvrent le {{ match.salesOpenAt | date: "EEEE d MMMM 'à' HH:mm" }}. Vous pouvez déjà consulter le plan.</div>
+    } @else if (state() === 'closed') {
+      <div class="notice">Les ventes sont fermées pour ce match.</div>
+    }
+    @if (auth.isAdmin()) {
+      <div class="notice">
+        Un compte administrateur ne réserve pas de place.
+        <a [routerLink]="['/admin/matchs', match.id]">Gérer ce match</a>
+      </div>
+    }
+
+    <div class="seat-layout">
+      <div class="seat-picker">
+        @if (plan()) {
+          <div class="stadium-overview">
+            <app-stadium-map [blocks]="blocks()" [selected]="section()" (choose)="chooseSection($event)" />
+            <ul class="block-list" aria-label="Sections et tarifs">
+              @for (item of blocks(); track item.code) {
+                <li>
+                  <button type="button" class="block-item" [class.is-selected]="item.code === section()"
+                          [attr.aria-pressed]="item.code === section()" (click)="chooseSection(item.code)">
+                    <span class="block-code">{{ item.code }}</span>
+                    <span class="block-name">{{ item.category }}
+                      <small>{{ item.free ? item.free + (item.free > 1 ? ' places libres' : ' place libre') : 'Complet' }}</small>
+                    </span>
+                    <span class="block-price">{{ item.price | money: item.currency }}</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          </div>
+          @if (block(); as current) {
+            <h2 class="section-title">Section {{ current.code }}, {{ current.category }}</h2>
+            <app-seat-grid [seats]="sectionSeats()" [selectedId]="seat()?.id ?? null" [readOnly]="!canBook()" (choose)="chooseSeat($event)" />
+          }
+        } @else if (planError()) {
+          <div class="notice notice-wait" role="status">{{ planError() }}</div>
+        } @else {
+          <p class="loading" role="status">Chargement du plan des places…</p>
+        }
+      </div>
+
+      @if (canBook()) {
+        <aside class="choice" aria-labelledby="choice-title">
+          <h2 id="choice-title">Votre place</h2>
+          @if (lostSeat(); as label) {
+            <div class="notice notice-wait" role="alert">
+              La place « {{ label }} » vient d’être prise par quelqu’un d’autre. Choisissez-en une autre sur le plan.
+            </div>
+          }
+          @if (seat(); as chosen) {
+            <p class="choice-seat">{{ chosen.label }}</p>
+            <dl class="facts">
+              <div><dt>Catégorie</dt><dd>{{ block()?.category }}</dd></div>
+              <div><dt>Prix</dt><dd class="facts-total">{{ block()?.price | money: block()?.currency }}</dd></div>
+            </dl>
+            @if (bookingError(); as message) { <div class="notice notice-bad" role="alert">{{ message }}</div> }
+            @if (auth.isAuthenticated()) {
+              <button type="button" class="btn btn-primary btn-block" [disabled]="booking()" (click)="book()">
+                {{ booking() ? 'Réservation…' : 'Réserver cette place' }}
+              </button>
+              <p class="hint">La place est gardée 5 minutes, le temps de payer.</p>
+            } @else {
+              <button type="button" class="btn btn-primary btn-block" (click)="signIn('login')">Se connecter pour réserver</button>
+              <button type="button" class="btn btn-quiet btn-block" (click)="signIn('register')">Créer un compte</button>
+              <p class="hint">Vous reviendrez ici, avec cette place déjà choisie.</p>
+            }
+          } @else {
+            <p class="hint">Choisissez une section, puis une place libre sur le plan.</p>
+          }
+        </aside>
+      }
+    </div>
+  }
+</section>

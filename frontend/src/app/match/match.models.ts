@@ -1,6 +1,9 @@
-export type MatchStatus = 'DRAFT' | 'PUBLISHED' | 'SALES_OPEN' | 'SALES_CLOSED' | 'COMPLETED' | string;
+import { StatusLabel } from '../shared/status-label.component';
 
-export interface MatchResponse {
+export type MatchStatus = 'DRAFT' | 'SALES_OPEN' | 'SALES_CLOSED' | 'FINISHED';
+
+/** Les dates sans fuseau (kickoff, salesOpenAt...) sont en heure locale du stade. */
+export interface Match {
   id: number;
   homeTeam: string;
   awayTeam: string;
@@ -12,50 +15,82 @@ export interface MatchResponse {
   salesCloseAt: string | null;
 }
 
-export interface MatchPriceResponse {
+export interface SectionPrice {
   sectionCode: string;
   category: string;
   price: number;
   currency: string;
 }
 
-export type SeatStatus = 'AVAILABLE' | 'LOCKED' | 'SOLD' | string;
-
-export interface SeatResponse {
-  id: number;
-  rowLabel: string;
-  seatNumber: number;
-  label: string;
-  status: SeatStatus;
+/** Une section du stade et son tarif pour le match, vide tant que l'administrateur ne l'a pas fixé. */
+export interface AdminSection {
+  sectionId: number;
+  code: string;
+  category: string;
+  rowCount: number;
+  seatsPerRow: number;
+  price: number | null;
+  currency: string | null;
 }
 
-export interface SeatSectionResponse {
-  sectionCode: string;
-  seats: SeatResponse[];
+export interface AdminMatch {
+  match: Match;
+  stadiumId: number;
+  seatsPrepared: boolean;
+  sections: AdminSection[];
 }
 
-export interface SeatPlanResponse {
-  matchId: number;
-  sections: SeatSectionResponse[];
-}
-
-export interface MatchCard {
-  id: number;
+export interface MatchForm {
   homeTeam: string;
   awayTeam: string;
   kickoff: string;
-  stadium: string;
-  city: string;
-  status: string;
-  price: number | null;
-  currency: string;
-  demo?: boolean;
 }
 
-export interface SelectableSeat {
+export interface SalesReport {
   id: number;
-  label: string;
-  sectionCode: string;
-  status: string;
-  available: boolean;
+  matchId: number;
+  generatedAt: string;
+  periodStart: string | null;
+  periodEnd: string;
+  soldCount: number;
+  confirmedRevenue: number;
+  pendingPayments: number;
+  cancelledPayments: number;
+}
+
+export interface StadiumSection {
+  id?: number;
+  code: string;
+  category: string;
+  rowCount: number;
+  seatsPerRow: number;
+}
+
+export interface Stadium {
+  id: number;
+  name: string;
+  city: string;
+  capacity: number;
+  sections: StadiumSection[];
+}
+
+/** draft : pas encore publié. soon : ventes programmées. open : on peut réserver. closed : ventes terminées. */
+export type SaleState = 'draft' | 'soon' | 'open' | 'closed';
+
+export function saleState(match: Match, now = new Date()): SaleState {
+  if (match.status === 'DRAFT') return 'draft';
+  if (match.status !== 'SALES_OPEN' || !match.salesOpenAt || !match.salesCloseAt) return 'closed';
+  if (now < new Date(match.salesOpenAt)) return 'soon';
+  return now < new Date(match.salesCloseAt) ? 'open' : 'closed';
+}
+
+export const SALE_LABELS: Record<SaleState, StatusLabel> = {
+  draft: { text: 'Brouillon', tone: 'off' },
+  soon: { text: 'Ventes programmées', tone: 'wait' },
+  open: { text: 'En vente', tone: 'ok' },
+  closed: { text: 'Ventes fermées', tone: 'off' },
+};
+
+export function matchName(match: Pick<Match, 'homeTeam' | 'awayTeam'>): string {
+  return `${match.homeTeam} – ${match.awayTeam}`;
 }

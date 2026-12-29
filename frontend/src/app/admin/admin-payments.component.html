@@ -1,0 +1,93 @@
+<div class="page-head">
+  <h1 id="payments-title">Paiements</h1>
+  <button type="button" class="btn btn-quiet" [disabled]="payments.isLoading()" (click)="reload()">Actualiser</button>
+</div>
+
+@if (scenario.hasValue()) {
+  <div class="sale-panel">
+    <div class="field">
+      <label for="scenario">La banque simulée doit</label>
+      <select id="scenario" #choice (change)="changeScenario(choice.value)">
+        @for (item of scenarios; track item.id) { <option [value]="item.id" [selected]="item.id === scenario.value()">{{ item.name }}</option> }
+      </select>
+    </div>
+    <p class="hint">S’applique aux clients qui paient avec la carte de test normale. Utile pour montrer un incident pendant la démonstration.</p>
+  </div>
+}
+
+<div class="tabs" role="group" aria-label="Filtrer les paiements">
+  @for (item of filters; track item.id) {
+    <button type="button" [attr.aria-pressed]="filter() === item" [class.is-active]="filter() === item" (click)="filter.set(item)">{{ item.name }}</button>
+  }
+</div>
+
+@if (payments.error()) {
+  <div class="notice notice-bad" role="alert">
+    Les paiements ne se chargent pas pour le moment.
+    <button type="button" class="btn btn-quiet btn-sm" (click)="payments.reload()">Réessayer</button>
+  </div>
+} @else if (!payments.hasValue()) {
+  <p class="loading" role="status">Chargement des paiements…</p>
+} @else {
+  <div class="table-wrap">
+    <table class="data-table" aria-labelledby="payments-title">
+      <thead><tr><th>Client</th><th>Référence</th><th>Dernière réponse</th><th>État</th><th class="num">Montant</th><th class="num">Tentatives</th><th><span class="visually-hidden">Action</span></th></tr></thead>
+      <tbody>
+        @for (item of payments.value(); track item.payment.id) {
+          @let payment = item.payment;
+          <tr [class.is-selected]="payment.id === openId()">
+            <th scope="row"><app-customer-name [userId]="payment.customerId" /></th>
+            <td data-label="Référence">{{ payment.reference }}</td>
+            <td data-label="Dernière réponse">{{ payment.updatedAt | date: 'd MMM yyyy, HH:mm:ss' }}</td>
+            <td data-label="État"><app-status-label [status]="labels[payment.status]" /></td>
+            <td data-label="Montant" class="num">{{ payment.amount | money: payment.currency }}</td>
+            <td data-label="Tentatives" class="num">{{ item.attempts.length }}</td>
+            <td class="cell-action"><button type="button" class="btn btn-quiet btn-sm" [attr.aria-expanded]="payment.id === openId()" (click)="toggle(payment.id)">Détail</button></td>
+          </tr>
+          @if (payment.id === openId()) {
+            <tr class="row-detail">
+              <td colspan="7">
+                @if (payment.message) { <p>{{ payment.message }}</p> }
+                <ul class="attempts">
+                  @for (attempt of item.attempts; track $index) {
+                    <li>
+                      <time>{{ attempt.attemptedAt | date: "d MMM 'à' HH:mm:ss" }}</time>
+                      <app-status-label [status]="labels[attempt.result]" />
+                      @if (attempt.durationMs !== null) { <span class="hint">{{ attempt.durationMs < 1000 ? 'réponse immédiate' : 'réponse en ' + (attempt.durationMs / 1000 | number: '1.0-1') + ' s' }}</span> }
+                    </li>
+                  }
+                </ul>
+              </td>
+            </tr>
+          }
+        } @empty {
+          <tr><td colspan="7">Aucun paiement dans cette catégorie.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+<section class="admin-section" aria-labelledby="refunds-title">
+  <h2 id="refunds-title">Remboursements</h2>
+  <p class="hint">Un paiement accepté après la fin du délai de 5 minutes est remboursé automatiquement, car la place a été libérée.</p>
+  @if (refunds.hasValue()) {
+    <div class="table-wrap">
+      <table class="data-table" aria-labelledby="refunds-title">
+        <thead><tr><th>Paiement</th><th>Motif</th><th>Date</th><th class="num">Montant</th></tr></thead>
+        <tbody>
+          @for (refund of refunds.value(); track refund.id) {
+            <tr>
+              <th scope="row">{{ refund.paymentReference }}</th>
+              <td data-label="Motif">{{ refund.reason }}</td>
+              <td data-label="Date">{{ refund.refundedAt | date: 'd MMM yyyy, HH:mm' }}</td>
+              <td data-label="Montant" class="num">{{ refund.amount | money: refund.currency }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4">Aucun remboursement.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

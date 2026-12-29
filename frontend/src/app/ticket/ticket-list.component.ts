@@ -1,84 +1,69 @@
-import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
-import { TICKET_STATUS_META, TicketResponse, TicketStatus } from './ticket.models';
-import { TicketApiError, TicketService } from './ticket.service';
+import { Component, computed, inject, resource, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { TicketPassComponent } from './ticket-pass.component';
+import { TicketService } from './ticket.service';
 
 @Component({
   selector: 'app-ticket-list',
-  imports: [DatePipe],
-  templateUrl: './ticket-list.component.html',
+  imports: [RouterLink, TicketPassComponent],
+  template: `
+    <section class="page">
+      <div class="page-head">
+        <h1>Mes billets</h1>
+        <button type="button" class="btn btn-quiet" [disabled]="tickets.isLoading()" (click)="tickets.reload()">Actualiser</button>
+      </div>
+
+      @if (tickets.error()) {
+        <div class="notice notice-bad" role="alert">
+          Vos billets ne se chargent pas pour le moment. Ils restent valables.
+          <button type="button" class="btn btn-quiet btn-sm" (click)="tickets.reload()">Réessayer</button>
+        </div>
+      } @else if (!tickets.hasValue()) {
+        <p class="loading" role="status">Chargement de vos billets…</p>
+      } @else if (tickets.value().length === 0) {
+        <div class="empty">
+          <h2>Vous n’avez pas encore de billet</h2>
+          <p>Un billet apparaît ici dès que le paiement d’une réservation est accepté.</p>
+          <a class="btn btn-primary" routerLink="/">Voir les matchs</a>
+        </div>
+      } @else {
+        @if (valid().length) {
+          <ul class="passes">
+            @for (ticket of valid(); track ticket.id) {
+              <li [class.print-target]="printing() === ticket.id">
+                <app-ticket-pass [ticket]="ticket" />
+                <button type="button" class="btn btn-quiet btn-sm" (click)="print(ticket.id)">Imprimer ce billet</button>
+              </li>
+            }
+          </ul>
+        }
+        @if (others().length) {
+          <h2 class="section-title">Billets utilisés ou annulés</h2>
+          <ul class="passes">
+            @for (ticket of others(); track ticket.id) { <li><app-ticket-pass [ticket]="ticket" /></li> }
+          </ul>
+        }
+      }
+    </section>
+  `,
 })
-export class TicketListComponent implements OnInit {
-  private readonly ticketService = inject(TicketService);
+export class TicketListComponent {
+  private readonly service = inject(TicketService);
+  protected readonly tickets = resource({ loader: () => this.service.mine() });
+  protected readonly valid = computed(() => this.all().filter(ticket => ticket.status === 'VALID'));
+  protected readonly others = computed(() => this.all().filter(ticket => ticket.status !== 'VALID'));
+  protected readonly printing = signal<string | null>(null);
 
-  readonly localTickets = input<TicketResponse[]>([]);
-  readonly ticketsLoaded = output<TicketResponse[]>();
-  readonly browseMatchesRequested = output<void>();
-
-  private readonly remoteTickets = signal<TicketResponse[]>([]);
-  readonly loading = signal(false);
-  readonly error = signal<string | null>(null);
-  readonly copiedQr = signal<string | null>(null);
-  private readonly euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
-
-  readonly tickets = computed(() => {
-    const byReservation = new Map<string, TicketResponse>();
-    for (const ticket of this.remoteTickets()) {
-      byReservation.set(ticket.reservationId, ticket);
-    }
-    for (const ticket of this.localTickets()) {
-      if (!byReservation.has(ticket.reservationId)) {
-        byReservation.set(ticket.reservationId, ticket);
-      }
-    }
-    return Array.from(byReservation.values());
-  });
-
-  ngOnInit(): void {
-    void this.refresh();
+  // Seul le billet choisi est imprimé (voir @media print dans styles.css)
+  protected print(id: string): void {
+    this.printing.set(id);
+    setTimeout(() => {
+      window.print();
+      this.printing.set(null);
+    });
   }
 
-  async refresh(): Promise<void> {
-    this.loading.set(true);
-    this.error.set(null);
-    try {
-      const list = await this.ticketService.getMyTickets();
-      this.remoteTickets.set(list);
-      this.ticketsLoaded.emit(list);
-    } catch (err) {
-      if (err instanceof TicketApiError && err.isOffline) {
-        if (this.localTickets().length === 0) {
-          this.error.set('Ticket Service hors ligne : aucun billet local disponible.');
-        } else {
-          this.error.set('Ticket Service hors ligne : affichage des billets de la session.');
-        }
-      } else {
-        this.error.set(err instanceof Error ? err.message : 'Erreur lors du chargement des billets.');
-      }
-    } finally {
-      this.loading.set(false);
-    }
-  }
-
-  statusMeta(status: TicketStatus) {
-    return TICKET_STATUS_META[status] ?? TICKET_STATUS_META.VALID;
-  }
-
-  formatPrice(amount: number): string {
-    return this.euros.format(amount);
-  }
-
-  async copyQr(qrCode: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(qrCode);
-      this.copiedQr.set(qrCode);
-      setTimeout(() => {
-        if (this.copiedQr() === qrCode) {
-          this.copiedQr.set(null);
-        }
-      }, 2000);
-    } catch {
-      this.copiedQr.set(null);
-    }
+  private all() {
+    return this.tickets.hasValue() ? this.tickets.value() : [];
   }
 }

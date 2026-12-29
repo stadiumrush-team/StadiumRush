@@ -1,0 +1,83 @@
+<div class="page-head">
+  <h1 id="stadiums-title">Stades</h1>
+  @if (!creating()) { <button type="button" class="btn btn-primary" (click)="creating.set(true)">Ajouter un stade</button> }
+</div>
+
+@if (creating()) {
+  <form class="form form-boxed" [formGroup]="form" (ngSubmit)="save()">
+    <h2>Nouveau stade</h2>
+    <div class="form-row">
+      <div class="field">
+        <label for="stadium-name">Nom</label>
+        <input id="stadium-name" formControlName="name" autocomplete="off">
+        @if (fieldError(form.controls.name); as message) { <p class="field-error">{{ message }}</p> }
+      </div>
+      <div class="field">
+        <label for="stadium-city">Ville</label>
+        <input id="stadium-city" formControlName="city" autocomplete="off">
+        @if (fieldError(form.controls.city); as message) { <p class="field-error">{{ message }}</p> }
+      </div>
+    </div>
+
+    <div class="stadium-builder">
+      <fieldset formArrayName="sections">
+        <legend>Sections</legend>
+        @for (section of sections.controls; track section; let index = $index) {
+          <div class="section-line" [formGroupName]="index">
+            <div class="field"><label [for]="'code-' + index">Code</label><input [id]="'code-' + index" formControlName="code" maxlength="5" autocomplete="off"></div>
+            <div class="field"><label [for]="'category-' + index">Catégorie</label><input [id]="'category-' + index" formControlName="category" autocomplete="off"></div>
+            <div class="field"><label [for]="'rows-' + index">Rangs</label><input [id]="'rows-' + index" type="number" min="1" max="50" formControlName="rowCount"></div>
+            <div class="field"><label [for]="'seats-' + index">Places par rang</label><input [id]="'seats-' + index" type="number" min="1" max="50" formControlName="seatsPerRow"></div>
+            <button type="button" class="btn btn-quiet btn-sm" [disabled]="sections.length === 1" [attr.aria-label]="'Retirer la section ' + section.value.code" (click)="sections.removeAt(index)">Retirer</button>
+            @if (fieldError(section.controls.code) ?? fieldError(section.controls.category) ?? fieldError(section.controls.rowCount) ?? fieldError(section.controls.seatsPerRow); as message) {
+              <p class="field-error">{{ message }}</p>
+            }
+          </div>
+        }
+        @if (sections.errors) { @if (fieldError(sections); as message) { <p class="field-error">{{ message }}</p> } }
+        <button type="button" class="btn btn-quiet btn-sm" [disabled]="sections.length >= maxSections" (click)="addSection()">Ajouter une section</button>
+      </fieldset>
+      <div class="stadium-preview">
+        <app-stadium-map [blocks]="preview()" />
+        <p class="hint">{{ capacity() }} places au total</p>
+      </div>
+    </div>
+
+    @if (error(); as message) { <div class="notice notice-bad" role="alert">{{ message }}</div> }
+    <div class="actions">
+      <button type="submit" class="btn btn-primary" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer le stade' }}</button>
+      <button type="button" class="btn btn-quiet" (click)="creating.set(false)">Annuler</button>
+    </div>
+  </form>
+}
+
+@if (stadiums.error()) {
+  <div class="notice notice-bad" role="alert">
+    Les stades ne se chargent pas pour le moment.
+    <button type="button" class="btn btn-quiet btn-sm" (click)="stadiums.reload()">Réessayer</button>
+  </div>
+} @else if (!stadiums.hasValue()) {
+  <p class="loading" role="status">Chargement des stades…</p>
+} @else {
+  <div class="table-wrap">
+    <table class="data-table" aria-labelledby="stadiums-title">
+      <thead><tr><th>Stade</th><th>Ville</th><th>Sections</th><th class="num">Places</th></tr></thead>
+      <tbody>
+        @for (stadium of stadiums.value(); track stadium.id) {
+          <tr>
+            <th scope="row">{{ stadium.name }}</th>
+            <td data-label="Ville">{{ stadium.city }}</td>
+            <td data-label="Sections">
+              @for (section of stadium.sections; track section.id) {
+                <span class="section-chip">{{ section.code }} <small>{{ section.category }}, {{ section.rowCount }} × {{ section.seatsPerRow }}</small></span>
+              }
+            </td>
+            <td data-label="Places" class="num">{{ stadium.capacity }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="4">Aucun stade. Ajoutez-en un pour pouvoir programmer un match.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

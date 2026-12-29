@@ -1,0 +1,131 @@
+<a class="back-link" routerLink="/admin/matchs">Matchs</a>
+
+@if (notFound()) {
+  <h1>Ce match n’existe pas</h1>
+} @else if (details.error()) {
+  <div class="notice notice-bad" role="alert">
+    Ce match ne se charge pas pour le moment.
+    <button type="button" class="btn btn-quiet btn-sm" (click)="details.reload()">Réessayer</button>
+  </div>
+} @else if (!details.hasValue()) {
+  <p class="loading" role="status">Chargement du match…</p>
+} @else {
+  @let match = details.value().match;
+  @let sections = details.value().sections;
+  <div class="page-head">
+    <div>
+      <h1>{{ matchName(match) }}</h1>
+      <p class="lead-text">{{ match.kickoff | date: "EEEE d MMMM yyyy 'à' HH:mm" }}, {{ match.stadiumName }}, {{ match.city }}</p>
+    </div>
+    <app-status-label [status]="sale().label" />
+  </div>
+
+  <section class="sale-panel" aria-label="Mise en vente">
+    @if (match.status === 'SALES_OPEN') {
+      <p>
+        @switch (sale().state) {
+          @case ('soon') { Le match est en ligne. Les clients pourront réserver à partir du {{ match.salesOpenAt | date: "d MMMM 'à' HH:mm" }}. }
+          @case ('open') { Les clients peuvent réserver jusqu’au {{ match.salesCloseAt | date: "d MMMM 'à' HH:mm" }}. }
+          @default { La période de vente est terminée depuis le {{ match.salesCloseAt | date: "d MMMM 'à' HH:mm" }}. }
+        }
+      </p>
+      <button type="button" class="btn btn-danger" [disabled]="!!busy()" (click)="closeSales()">Fermer les ventes</button>
+    } @else {
+      <ul class="checklist">
+        @for (item of checklist(); track item.text) {
+          <li [class.is-done]="item.done">{{ item.text }}<span class="visually-hidden">{{ item.done ? ' : fait' : ' : à faire' }}</span></li>
+        }
+      </ul>
+      <button type="button" class="btn btn-primary" [disabled]="!!busy() || !readyToOpen()" (click)="openSales()">
+        {{ match.status === 'DRAFT' ? 'Ouvrir les ventes' : 'Rouvrir les ventes' }}
+      </button>
+    }
+    <a class="btn btn-quiet" routerLink="/admin/reservations" [queryParams]="{ match: match.id }">Voir les réservations</a>
+  </section>
+
+  <div class="form-columns">
+    <form class="form" [formGroup]="matchForm" (ngSubmit)="saveMatch()">
+      <h2>Rencontre</h2>
+      @if (match.status !== 'DRAFT') { <p class="hint">Les ventes ont commencé : les équipes et la date ne changent plus, pour respecter les billets déjà vendus.</p> }
+      <div class="field">
+        <label for="home">Équipe à domicile</label>
+        <input id="home" formControlName="homeTeam" autocomplete="off">
+        @if (fieldError(matchForm.controls.homeTeam); as message) { <p class="field-error">{{ message }}</p> }
+      </div>
+      <div class="field">
+        <label for="away">Équipe à l’extérieur</label>
+        <input id="away" formControlName="awayTeam" autocomplete="off">
+        @if (fieldError(matchForm.controls.awayTeam); as message) { <p class="field-error">{{ message }}</p> }
+      </div>
+      <div class="field">
+        <label for="kickoff">Coup d’envoi</label>
+        <input id="kickoff" type="datetime-local" formControlName="kickoff">
+        @if (fieldError(matchForm.controls.kickoff); as message) { <p class="field-error">{{ message }}</p> }
+      </div>
+      @if (match.status === 'DRAFT') { <button type="submit" class="btn btn-secondary" [disabled]="!!busy()">Enregistrer le match</button> }
+    </form>
+
+    <form class="form" [formGroup]="priceForm" (ngSubmit)="savePrices()">
+      <h2>Tarifs</h2>
+      <p class="hint">Un nouveau tarif ne change pas les réservations déjà faites.</p>
+      @for (control of priceForm.controls.prices.controls; track control; let index = $index) {
+        @let section = sections[index];
+        <div class="field field-inline">
+          <label [for]="'price-' + section.code">Section {{ section.code }}, {{ section.category }}
+            <small>{{ section.rowCount * section.seatsPerRow }} places</small></label>
+          <span class="with-unit"><input [id]="'price-' + section.code" type="number" min="1" step="any" [formControl]="control"><span>MAD</span></span>
+          @if (fieldError(control); as message) { <p class="field-error">{{ message }}</p> }
+        </div>
+      }
+      <button type="submit" class="btn btn-secondary" [disabled]="!!busy()">Enregistrer les tarifs</button>
+    </form>
+
+    <form class="form" [formGroup]="periodForm" (ngSubmit)="savePeriod()">
+      <h2>Période de vente</h2>
+      <div class="field">
+        <label for="open-at">Ouverture</label>
+        <input id="open-at" type="datetime-local" formControlName="openAt">
+        @if (fieldError(periodForm.controls.openAt); as message) { <p class="field-error">{{ message }}</p> }
+      </div>
+      <div class="field">
+        <label for="close-at">Fermeture</label>
+        <input id="close-at" type="datetime-local" formControlName="closeAt">
+        @if (fieldError(periodForm.controls.closeAt) ?? (periodForm.errors ? fieldError(periodForm) : null); as message) { <p class="field-error">{{ message }}</p> }
+      </div>
+      <button type="submit" class="btn btn-secondary" [disabled]="!!busy()">Enregistrer la période</button>
+    </form>
+  </div>
+
+  <section class="admin-section" aria-labelledby="plan-title">
+    <h2 id="plan-title">Places</h2>
+    @if (plan()) {
+      <div class="stadium-overview">
+        <app-stadium-map [blocks]="blocks()" [selected]="section()" (choose)="section.set($event)" />
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Section</th><th class="num">Vendues</th><th class="num">Réservées</th><th class="num">Libres</th></tr></thead>
+            <tbody>
+              @for (block of blocks(); track block.code) {
+                <tr [class.is-selected]="block.code === section()">
+                  <th scope="row"><button type="button" class="link-button" (click)="section.set(block.code)">{{ block.code }}, {{ block.category }}</button></th>
+                  <td data-label="Vendues" class="num">{{ block.sold }}</td>
+                  <td data-label="Réservées" class="num">{{ block.locked }}</td>
+                  <td data-label="Libres" class="num">{{ block.free }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <h3 class="section-title">Section {{ section() }}</h3>
+      <app-seat-grid [seats]="sectionSeats()" [readOnly]="true" />
+    } @else if (planMissing()) {
+      <div class="notice notice-wait">
+        Les places de ce match ne sont pas encore créées. Elles le sont automatiquement quelques secondes après la création du match.
+        <button type="button" class="btn btn-quiet btn-sm" [disabled]="!!busy()" (click)="prepareSeats()">Les créer maintenant</button>
+      </div>
+    } @else {
+      <p class="loading" role="status">Chargement du plan…</p>
+    }
+  </section>
+}

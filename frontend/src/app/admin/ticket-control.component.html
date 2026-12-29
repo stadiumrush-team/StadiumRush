@@ -1,0 +1,78 @@
+<h1>Contrôle des billets</h1>
+
+@if (matchList.error()) {
+  <div class="notice notice-bad" role="alert">
+    Les matchs ne se chargent pas pour le moment.
+    <button type="button" class="btn btn-quiet btn-sm" (click)="matchList.reload()">Réessayer</button>
+  </div>
+} @else if (matchList.hasValue()) {
+  <div class="filters">
+    <div class="field">
+      <label for="control-match">Match à l’entrée</label>
+      <select id="control-match" #choice (change)="chooseMatch(choice.value)">
+        @for (item of matchList.value(); track item.id) {
+          <option [value]="item.id" [selected]="item.id === current()?.id">{{ matchName(item) }}, {{ item.kickoff | date: 'd MMM' }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <div class="control">
+    <div class="control-tools">
+      <form class="control-form" [formGroup]="form" (ngSubmit)="submit()">
+        <div class="field">
+          <label for="control-code">Numéro du billet</label>
+          <input id="control-code" formControlName="code" placeholder="SR-1A2B3C4D" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        </div>
+        <button type="submit" class="btn btn-primary" [disabled]="form.invalid || checking() || !current()">Contrôler</button>
+      </form>
+      <div class="actions">
+        <button type="button" class="btn btn-secondary" (click)="toggleCamera()">{{ cameraOn() ? 'Arrêter la caméra' : 'Scanner avec la caméra' }}</button>
+        <label class="btn btn-quiet file-button">Lire une image<input #file type="file" accept="image/*" (change)="readImage(file)"></label>
+      </div>
+      @if (cameraError(); as message) { <div class="notice notice-wait" role="alert">{{ message }}</div> }
+      @if (cameraOn()) { <video #video class="camera" muted playsinline aria-label="Image de la caméra"></video> }
+    </div>
+
+    <div class="verdict" [class.is-ok]="verdict()?.accepted === true" [class.is-bad]="verdict()?.accepted === false" role="status" aria-live="assertive">
+      @if (checking()) {
+        <p>Contrôle en cours…</p>
+      } @else if (verdict(); as result) {
+        <strong>{{ result.title }}</strong>
+        <p>{{ result.detail }}</p>
+        @if (result.userId; as userId) { <p>Au nom de <app-customer-name [userId]="userId" /></p> }
+      } @else {
+        <p>Le résultat du contrôle s’affiche ici. Un billet n’est accepté qu’une seule fois, et seulement pour ce match.</p>
+      }
+    </div>
+  </div>
+
+  <section class="admin-section" aria-labelledby="issued-title">
+    <div class="page-head">
+      <h2 id="issued-title">Billets de ce match</h2>
+      @if (issued.hasValue()) { <p>{{ controlled() }} entrée{{ controlled() > 1 ? 's' : '' }} sur {{ issued.value().length }} billet{{ issued.value().length > 1 ? 's' : '' }}</p> }
+    </div>
+    @if (issued.hasValue()) {
+      <div class="table-wrap">
+        <table class="data-table" aria-labelledby="issued-title">
+          <thead><tr><th>Billet</th><th>Client</th><th>Place</th><th>État</th><th>Entrée</th></tr></thead>
+          <tbody>
+            @for (ticket of sorted(issued.value()); track ticket.id) {
+              <tr>
+                <th scope="row">{{ ticket.ticketCode }}</th>
+                <td data-label="Client"><app-customer-name [userId]="ticket.userId" /></td>
+                <td data-label="Place">{{ ticket.seatLabel }}</td>
+                <td data-label="État"><app-status-label [status]="labels[ticket.status]" /></td>
+                <td data-label="Entrée">{{ ticket.validatedAt | date: "d MMM 'à' HH:mm" }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5">Aucun billet vendu pour ce match.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (issued.error()) {
+      <div class="notice notice-bad" role="alert">Les billets ne se chargent pas pour le moment.</div>
+    }
+  </section>
+}
