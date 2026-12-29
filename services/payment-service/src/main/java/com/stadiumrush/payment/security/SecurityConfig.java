@@ -31,8 +31,8 @@ public class SecurityConfig {
                         // Appelé par booking-service, qui fixe le montant : clé partagée obligatoire
                         .requestMatchers(HttpMethod.POST, "/payments/charge").access(internalApiKey.required())
                         .requestMatchers("/payments/admin/**").hasRole("ADMIN")
-                        // Supporte CLIENT (realm Keycloak) et FAN (cahier des charges), plus ADMIN
-                        .requestMatchers("/payments/**").hasAnyRole("CLIENT", "FAN", "ADMIN")
+                        // Un client, ou un administrateur
+                        .requestMatchers("/payments/**").hasAnyRole("CLIENT", "ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
