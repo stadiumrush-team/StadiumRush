@@ -8,6 +8,17 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: update
+  mvc:
+    problemdetails:
+      enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Address in the tokens, as the browser sees it
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/stadiumrush}
+          # Address used by this service to check signatures
+          jwk-set-uri: ${KEYCLOAK_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:stadiumrush}/protocol/openid-connect/certs
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
@@ -43,6 +54,7 @@ notification:
   client-id: ${KEYCLOAK_CLIENT_ID:notification-service}
   client-secret: ${KEYCLOAK_CLIENT_SECRET}
   mail-from: ${NOTIFICATION_MAIL_FROM:stadiumrush@example.invalid}
+  site-url: ${SITE_URL:http://localhost:4200}
   kafka-enabled: ${NOTIFICATION_KAFKA_ENABLED:true}
   import-enabled: ${TICKET_IMPORT_ENABLED:false}
   import-since: ${TICKET_IMPORT_SINCE:}
