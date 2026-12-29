@@ -13,7 +13,7 @@ spring:
             - id: match-service
               uri: lb://match-service
               predicates:
-                - Path=/matches/**
+                - Path=/matches/**,/stadiums/**
             - id: seat-service
               uri: lb://seat-service
               predicates:
@@ -33,3 +33,16 @@ spring:
               uri: lb://ticket-service
               predicates:
                 - Path=/tickets/**
+            # notification-service ne s'inscrit pas dans Eureka : son adresse est donnée ici
+            - id: notification-service
+              uri: ${NOTIFICATION_URL:http://localhost:8086}
+              predicates:
+                - Path=/notifications/**
+            # Gestion des comptes : l'API d'administration de Keycloak, appelée avec le jeton de l'administrateur.
+            # Keycloak vérifie lui-même les droits et répond 403 à un client.
+            - id: users
+              uri: ${KEYCLOAK_URL:http://localhost:8180}
+              predicates:
+                - Path=/users/**
+              filters:
+                - RewritePath=/users/?(?<rest>.*), /admin/realms/stadiumrush/users/$\{rest}

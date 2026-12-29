@@ -1,8 +1,11 @@
 {
   "id": "42f0ca0e-d4cf-4ff5-b341-90ad9bcca4e1",
   "realm": "stadiumrush",
+  "displayName": "StadiumRush",
+  "displayNameHtml": "stadium<span>rush</span>",
   "users": [
     {
+      "id": "5f0c6d1e-2b7a-4c1f-9d3e-000000000001",
       "username": "admin.test",
       "enabled": true,
       "emailVerified": true,
@@ -13,6 +16,7 @@
       "realmRoles": ["ADMIN"]
     },
     {
+      "id": "5f0c6d1e-2b7a-4c1f-9d3e-000000000002",
       "username": "client.test",
       "enabled": true,
       "emailVerified": true,
@@ -49,13 +53,13 @@
   "oauth2DevicePollingInterval": 5,
   "enabled": true,
   "sslRequired": "external",
-  "registrationAllowed": false,
+  "registrationAllowed": true,
   "registrationEmailAsUsername": false,
   "rememberMe": false,
-  "verifyEmail": false,
+  "verifyEmail": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
-  "resetPasswordAllowed": false,
+  "resetPasswordAllowed": true,
   "editUsernameAllowed": false,
   "bruteForceProtected": false,
   "permanentLockout": false,
@@ -83,7 +87,15 @@
         "id": "134c08fd-525b-4454-a580-3ecbcb37b9a3",
         "name": "ADMIN",
         "description": "Administrateur de StadiumRush",
-        "composite": false,
+        "composite": true,
+        "composites": {
+          "client": {
+            "realm-management": [
+              "view-users",
+              "manage-users"
+            ]
+          }
+        },
         "clientRole": false,
         "containerId": "42f0ca0e-d4cf-4ff5-b341-90ad9bcca4e1",
         "attributes": {}
@@ -96,7 +108,8 @@
         "composites": {
           "realm": [
             "offline_access",
-            "uma_authorization"
+            "uma_authorization",
+            "CLIENT"
           ],
           "client": {
             "account": [
@@ -868,12 +881,14 @@
       "description": "",
       "rootUrl": "",
       "adminUrl": "",
-      "baseUrl": "",
+      "baseUrl": "http://localhost:4200/",
       "surrogateAuthRequired": false,
       "enabled": true,
       "alwaysDisplayInConsole": false,
       "clientAuthenticatorType": "client-secret",
-      "redirectUris": [],
+      "redirectUris": [
+        "http://localhost:4200/*"
+      ],
       "webOrigins": [
         "http://localhost:4200"
       ],
@@ -889,6 +904,7 @@
       "protocol": "openid-connect",
       "attributes": {
         "realm_client": "false",
+        "pkce.code.challenge.method": "S256",
         "oidc.ciba.grant.enabled": "false",
         "backchannel.logout.session.required": "true",
         "standard.token.exchange.enabled": "false",
@@ -905,6 +921,7 @@
       "defaultClientScopes": [
         "web-origins",
         "acr",
+        "kc-admin-api",
         "profile",
         "roles",
         "basic",
@@ -1666,7 +1683,12 @@
     "contentSecurityPolicy": "frame-src 'self'; frame-ancestors 'self'; object-src 'none';",
     "strictTransportSecurity": "max-age=31536000; includeSubDomains"
   },
-  "smtpServer": {},
+  "smtpServer": {
+    "host": "${SMTP_HOST:localhost}",
+    "port": "${SMTP_PORT:1025}",
+    "from": "stadiumrush@example.invalid",
+    "fromDisplayName": "StadiumRush"
+  },
   "eventsEnabled": false,
   "eventsListeners": [
     "jboss-logging"
@@ -1877,7 +1899,12 @@
       }
     ]
   },
-  "internationalizationEnabled": false,
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "fr"
+  ],
+  "defaultLocale": "fr",
+  "loginTheme": "stadiumrush",
   "authenticationFlows": [
     {
       "id": "b1b48330-dd9f-4031-83dc-d24ce2bdfcd3",
