@@ -27,7 +27,7 @@ services:
     init: true
     ports:
       - "127.0.0.1:4200:4200" # site
-      - "127.0.0.1:${SR_PORT_API:-18080}:8080" # Gateway, sur 18080 car 8080 est souvent pris (Jenkins)
+      - "127.0.0.1:${SR_PORT_API:-18080}:8080" # Gateway et Swagger (/swagger-ui.html), sur 18080 car 8080 est souvent pris (Jenkins)
       - "127.0.0.1:8761:8761" # Eureka
       - "127.0.0.1:8180:8180" # Keycloak
       - "127.0.0.1:8025:8025" # e-mails de test
@@ -169,6 +169,7 @@ services:
     image: node:22-slim
     network_mode: "service:net"
     volumes: ["./local/demo.mjs:/demo.mjs:ro"]
+    environment: { SR_PORT_API: "${SR_PORT_API:-18080}" }
     command: ["node", "/demo.mjs"]
     depends_on:
       gateway: { condition: service_started }
