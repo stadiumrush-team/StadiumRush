@@ -23,6 +23,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // Swagger documentation is public
+                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/notifications/health", "/error").permitAll()
                         .requestMatchers("/notifications/admin/**").hasRole("ADMIN")
                         .requestMatchers("/notifications/me").hasAnyRole("CLIENT", "ADMIN")
