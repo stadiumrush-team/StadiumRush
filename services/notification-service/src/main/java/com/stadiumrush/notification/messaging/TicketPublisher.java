@@ -17,6 +17,11 @@ public class TicketPublisher {
 
     public void publish(TicketIssued ticket) {
         String body = json.writeValueAsString(ticket);
-        rabbit.convertAndSend(RabbitQueues.EXCHANGE, RabbitQueues.ROUTING_KEY, body);
+        // Finish the Kafka record only after RabbitMQ confirms the publish.
+        rabbit.invoke(channel -> {
+            channel.convertAndSend(RabbitQueues.EXCHANGE, RabbitQueues.ROUTING_KEY, body);
+            channel.waitForConfirmsOrDie(5000);
+            return null;
+        });
     }
 }
