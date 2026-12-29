@@ -1,0 +1,51 @@
+name: stadiumrush-notifications
+services:
+  notification-service:
+    build: .
+    ports:
+      - "127.0.0.1:${NOTIFICATION_PORT:-8086}:8086"
+    environment:
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      RABBITMQ_HOST: ${RABBITMQ_HOST:?Set RABBITMQ_HOST}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USER: ${RABBITMQ_USER:-stadiumrush}
+      KEYCLOAK_URL: ${KEYCLOAK_URL:?Set KEYCLOAK_URL}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-stadiumrush}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-notification-service}
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_TLS: ${SMTP_TLS:-true}
+      SMTP_USERNAME: ${SMTP_USERNAME:?Set SMTP_USERNAME}
+      NOTIFICATION_MAIL_FROM: ${NOTIFICATION_MAIL_FROM:?Set NOTIFICATION_MAIL_FROM}
+    secrets:
+      - source: smtp
+        target: spring.mail.password
+      - source: rabbit
+        target: spring.rabbitmq.password
+      - source: keycloak
+        target: notification.client-secret
+    volumes:
+      - notification-data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8086/notifications/health"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 45s
+
+networks:
+  default:
+    external: true
+    name: ${NOTIFICATION_NETWORK:?Set NOTIFICATION_NETWORK}
+
+volumes:
+  notification-data:
+
+secrets:
+  smtp:
+    environment: SMTP_PASSWORD
+  rabbit:
+    environment: RABBITMQ_PASSWORD
+  keycloak:
+    environment: KEYCLOAK_CLIENT_SECRET

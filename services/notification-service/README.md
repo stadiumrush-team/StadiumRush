@@ -23,7 +23,31 @@ Open http://localhost:8086/notifications/health or change the port with `NOTIFIC
 `controller/NotificationController` returns `{"status":"UP"}` when HTTP is responding.
 This check does not test RabbitMQ, Keycloak or email delivery. Only RabbitMQ starts the confirmation flow.
 
-## Local setup
+## Run Notification with Docker Compose
+
+Run these commands inside `services/notification-service`. This Compose file starts only
+Notification. RabbitMQ and Keycloak must already be running on the same Docker network.
+Set `NOTIFICATION_NETWORK` to that network and use the container names in the host settings.
+
+1. Copy `.env.example` to `.env` once. Fill in the RabbitMQ password and Keycloak client secret.
+   For Keycloak 26.8.2 add the default client scope `kc-admin-api` and the service account
+   role `realm-management/view-users`. Customers need a verified address.
+2. Set `SMTP_USERNAME` and `NOTIFICATION_MAIL_FROM` to your sender address.
+   Put the Gmail app password without spaces in `SMTP_PASSWORD`. Keep this local file private.
+   Git and the Docker build ignore it. Compose mounts passwords as files under `/run/secrets`.
+3. Build and start the service. The image contains the JAR built by Maven.
+
+```powershell
+mvn clean verify
+docker compose up -d --build --wait
+docker compose ps
+```
+
+After changing credentials, run `docker compose up -d --force-recreate --wait`.
+The named volume keeps delivery history between restarts. To stop Notification, use
+`docker compose down`. This setup listens to RabbitMQ. The HTTP importer is off by default.
+
+## Run directly with Maven
 
 1. Start Keycloak at http://localhost:8180 with realm `stadiumrush`. Create a confidential client
    `notification-service` with service accounts enabled. Give its service account the
