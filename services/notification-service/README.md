@@ -3,6 +3,20 @@
 Java 21, Maven, RabbitMQ, Keycloak and SMTP. Run one instance with its own persistent H2 data directory.
 Build this service separately from the root Maven project.
 
+## Where settings come from
+
+Start Config Server before Notification. The local `src/main/resources/application.yml`
+names this service and points to Config Server. The server returns shared settings plus
+`infrastructure/config-service/src/main/resources/config-repo/notification-service.yml`.
+Rebuild Config Server after adding this file because it packages the settings inside its JAR.
+Check `http://localhost:8888/notification-service/default` for both file names.
+
+The default address is `http://localhost:8888` for Java and `http://config-service:8888`
+inside Compose. Set `CONFIG_SERVER_URL` to override it. The Config Server must be reachable
+from the Notification network. If running it on the host with Docker Desktop, use
+`http://host.docker.internal:8888`. The optional second import loads local Docker secrets.
+Keep passwords out of Config Server. Tests disable remote configuration.
+
 ## Follow one ticket through the code
 
 1. `messaging/TicketListener` reads a RabbitMQ message such as ticket SR-001 for customer 42.
@@ -26,7 +40,7 @@ This check does not test RabbitMQ, Keycloak or email delivery. Only RabbitMQ sta
 ## Run Notification with Docker Compose
 
 Run these commands inside `services/notification-service`. This Compose file starts only
-Notification. RabbitMQ and Keycloak must already be running on the same Docker network.
+Notification. Config Server, RabbitMQ and Keycloak must already be running on the same Docker network.
 Set `NOTIFICATION_NETWORK` to that network and use the container names in the host settings.
 
 1. Copy `.env.example` to `.env` once. Fill in the RabbitMQ password and Keycloak client secret.
