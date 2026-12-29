@@ -30,6 +30,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Rapports de ventes : seulement ADMIN, même en lecture
                         .requestMatchers(HttpMethod.GET, "/matches/*/sales-reports").hasRole("ADMIN")
+                        // Matchs en brouillon, tarifs à compléter et stades : seulement ADMIN
+                        .requestMatchers("/matches/admin/**", "/stadiums/**").hasRole("ADMIN")
                         // Lire les matchs : ouvert à tout le monde
                         .requestMatchers(HttpMethod.GET, "/matches/**").permitAll()
                         // Créer, modifier, lancer le Job : seulement ADMIN

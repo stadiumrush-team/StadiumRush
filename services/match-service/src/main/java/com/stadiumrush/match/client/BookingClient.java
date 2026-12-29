@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 // Client Feign : appelle le Booking Service trouvé dans Eureka
-@FeignClient(name = "booking-service")
+@FeignClient(name = "booking-service", configuration = InternalApiKeyInterceptor.class)
 public interface BookingClient {
 
     // GET /internal/bookings?matchId=1

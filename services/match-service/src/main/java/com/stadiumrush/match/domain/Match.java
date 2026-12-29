@@ -9,10 +9,14 @@ import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "matches")
+// N'écrit que les colonnes modifiées : seatsPrepared est mis à jour en parallèle par Kafka
+@DynamicUpdate
 public class Match {
 
     @Id
@@ -34,8 +38,9 @@ public class Match {
     private Stadium stadium;
 
     public void openSales() {
-        if (status != MatchStatus.DRAFT) {
-            throw new IllegalStateException("Les ventes ne peuvent être ouvertes que pour un match en DRAFT");
+        // Des ventes fermées peuvent être rouvertes : l'administrateur les ouvre et les ferme à la main (F02)
+        if (status != MatchStatus.DRAFT && status != MatchStatus.SALES_CLOSED) {
+            throw new IllegalStateException("Les ventes de ce match ne peuvent pas être ouvertes (statut : " + status + ")");
         }
         status = MatchStatus.SALES_OPEN;
     }

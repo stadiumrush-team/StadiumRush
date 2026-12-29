@@ -1,6 +1,8 @@
 package com.stadiumrush.match.web;
 
+import com.stadiumrush.match.domain.Match;
 import com.stadiumrush.match.domain.MatchService;
+import com.stadiumrush.match.web.MatchDtos.AdminMatchResponse;
 import com.stadiumrush.match.web.MatchDtos.CreateMatchRequest;
 import com.stadiumrush.match.web.MatchDtos.MatchResponse;
 import com.stadiumrush.match.web.MatchDtos.PriceRequest;
@@ -55,6 +57,21 @@ public class MatchController {
     }
 
     // ===== Administrateur =====
+
+    // Tous les matchs, brouillons compris, avec les sections et leurs tarifs
+    @GetMapping("/admin")
+    public List<AdminMatchResponse> listForAdmin() {
+        return service.listAll().stream()
+                .map(match -> AdminMatchResponse.from(match, service.getSectionsWithPrices(match)))
+                .toList();
+    }
+
+    // Un match avec les sections de son stade et leurs tarifs
+    @GetMapping("/admin/{id}")
+    public AdminMatchResponse detailForAdmin(@PathVariable Long id) {
+        Match match = service.getDetail(id);
+        return AdminMatchResponse.from(match, service.getSectionsWithPrices(match));
+    }
 
     // Créer un match
     @PostMapping

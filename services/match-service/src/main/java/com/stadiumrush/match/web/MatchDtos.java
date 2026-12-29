@@ -1,14 +1,18 @@
 package com.stadiumrush.match.web;
 
 import com.stadiumrush.match.domain.Match;
+import com.stadiumrush.match.domain.MatchService.PricedSection;
 import com.stadiumrush.match.domain.MatchStatus;
+import com.stadiumrush.match.domain.Section;
 import com.stadiumrush.match.domain.SectionPrice;
+import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public final class MatchDtos {
 
@@ -19,7 +23,7 @@ public final class MatchDtos {
     public record CreateMatchRequest(
             @NotBlank String homeTeam,
             @NotBlank String awayTeam,
-            @NotNull LocalDateTime kickoff,
+            @NotNull @Future(message = "Le coup d'envoi doit être dans le futur") LocalDateTime kickoff,
             @NotNull Long stadiumId) {
     }
 
@@ -27,7 +31,7 @@ public final class MatchDtos {
     public record UpdateMatchRequest(
             @NotBlank String homeTeam,
             @NotBlank String awayTeam,
-            @NotNull LocalDateTime kickoff) {
+            @NotNull @Future(message = "Le coup d'envoi doit être dans le futur") LocalDateTime kickoff) {
     }
 
     // Ce que l'admin envoie pour définir la période de vente
@@ -66,6 +70,46 @@ public final class MatchDtos {
                     match.getStatus(),
                     match.getSalesOpenAt(),
                     match.getSalesCloseAt());
+        }
+    }
+
+    // Ce que l'administrateur voit : le match, brouillon compris, avec toutes les sections de son stade
+    public record AdminMatchResponse(
+            MatchResponse match,
+            Long stadiumId,
+            boolean seatsPrepared,
+            List<AdminSectionResponse> sections) {
+
+        public static AdminMatchResponse from(Match match, List<PricedSection> sections) {
+            return new AdminMatchResponse(
+                    MatchResponse.from(match),
+                    match.getStadium().getId(),
+                    match.isSeatsPrepared(),
+                    sections.stream().map(AdminSectionResponse::from).toList());
+        }
+    }
+
+    // Une section du stade et son tarif pour le match. price et currency sont vides si le tarif n'est pas défini
+    public record AdminSectionResponse(
+            Long sectionId,
+            String code,
+            String category,
+            int rowCount,
+            int seatsPerRow,
+            BigDecimal price,
+            String currency) {
+
+        public static AdminSectionResponse from(PricedSection priced) {
+            Section section = priced.section();
+            SectionPrice price = priced.price();
+            return new AdminSectionResponse(
+                    section.getId(),
+                    section.getCode(),
+                    section.getCategory(),
+                    section.getRowCount(),
+                    section.getSeatsPerRow(),
+                    price == null ? null : price.getPrice(),
+                    price == null ? null : price.getCurrency());
         }
     }
 
