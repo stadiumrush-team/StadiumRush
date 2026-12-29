@@ -1,0 +1,21 @@
+services:
+  notification:
+    environment:
+      SMTP_HOST: smtp.gmail.com
+      SMTP_PORT: "587"
+      SMTP_AUTH: "true"
+      SMTP_TLS: "true"
+      SMTP_USERNAME: ${SMTP_USERNAME:?Set SMTP_USERNAME}
+      NOTIFICATION_MAIL_FROM: ${SMTP_USERNAME:?Set SMTP_USERNAME}
+    secrets:
+      - source: smtp-password
+        target: spring.mail.password
+  demo:
+    environment:
+      SMTP_USERNAME: ${SMTP_USERNAME:?Set SMTP_USERNAME}
+    secrets:
+      - source: smtp-password
+        target: smtp-password
+secrets:
+  smtp-password:
+    environment: SMTP_PASSWORD

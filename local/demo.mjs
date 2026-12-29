@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // Prépare la démonstration : réglages Keycloak, puis des stades et des matchs créés par l'API, comme le ferait un admin.
 // Peut être relancé sans risque : ce qui existe déjà est conservé.
 const KC = 'http://localhost:8180', API = 'http://localhost:8080';
@@ -34,7 +35,12 @@ const allowAdminApi = client => call('PUT', `${R}/clients/${client.id}/default-c
 await call('PUT', R, admin, {
   verifyEmail: true,
   resetPasswordAllowed: true,
-  smtpServer: { host: 'localhost', port: '1025', from: 'stadiumrush@example.invalid', fromDisplayName: 'StadiumRush' },
+  smtpServer: process.env.SMTP_USERNAME ? {
+    host: 'smtp.gmail.com', port: '587', auth: 'true', starttls: 'true',
+    from: process.env.SMTP_USERNAME, user: process.env.SMTP_USERNAME,
+    fromDisplayName: 'StadiumRush',
+    password: readFileSync('/run/secrets/smtp-password', 'utf8').trim(),
+  } : { host: 'localhost', port: '1025', from: 'stadiumrush@example.invalid', fromDisplayName: 'StadiumRush' },
 });
 // L'administrateur gère les comptes depuis le site
 await call('POST', `${R}/roles/ADMIN/composites`, admin,
