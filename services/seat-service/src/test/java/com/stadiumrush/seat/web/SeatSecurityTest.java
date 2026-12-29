@@ -15,6 +15,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // Sécurité activée, comme avec Keycloak
@@ -33,6 +34,17 @@ class SeatSecurityTest {
 
     private static final String SECTIONS = """
             {"sections":[{"code":"A","rowCount":1,"seatsPerRow":2}]}""";
+
+    // La documentation se lit sans jeton et ne montre pas les adresses internes
+    @Test
+    void swaggerIsPublic() throws Exception {
+        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.info.title").value("Seat Service"))
+                .andExpect(jsonPath("$.paths['/seats/matches/{matchId}']").exists())
+                .andExpect(jsonPath("$.paths['/internal/seats/{seatId}']").doesNotExist());
+    }
 
     @Test
     void onlyAdminPreparesSeatsAndSeesOccupancy() throws Exception {

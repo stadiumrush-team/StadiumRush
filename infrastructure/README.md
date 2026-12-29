@@ -40,3 +40,31 @@ Keycloak imports the realm only if it does not exist yet. After a change to `sta
 The Keycloak address used by the frontend is in `frontend/src/app/auth/auth.config.ts`. When Keycloak does not answer, the match list and seat plans stay visible, and signing in shows an error message.
 
 The user management screen calls the Keycloak Admin API through the Gateway (`/users/**`), with the token of the signed-in administrator. The `ADMIN` role contains the Keycloak permissions `view-users` and `manage-users`, so no Keycloak password is stored in the frontend or the Gateway. Set `KEYCLOAK_URL` on the Gateway if Keycloak is not on `http://localhost:8180`.
+
+## API documentation
+
+Every service documents its API with Swagger. The Gateway gathers the six documents on one page. Pick a service in the list at the top right.
+
+| Started with | Swagger page |
+|---|---|
+| `compose.local.yaml` | http://localhost:18080/swagger-ui.html |
+| `compose.yaml` or `java -jar` | http://localhost:8080/swagger-ui.html |
+| One service alone | http://localhost:8081/swagger-ui.html to 8086 |
+
+To try a protected request, click **Authorize**, enter a test account in `username` and `password`, and leave the other fields as they are. The token lasts 5 minutes. After that, requests answer 401: click **Authorize**, then **Logout**, and sign in again.
+
+Internal endpoints (`/internal/**` and `POST /payments/charge`) are left out, since the Gateway does not route them. The pages need no token. Set `SWAGGER_ENABLED=false` on the Gateway and the services to turn them off.
+
+If your Keycloak was created before this page existed, **Authorize** fails with a network error. `compose.local.yaml` fixes this by itself at the next start. Otherwise recreate Keycloak as described above.
+
+## Postman
+
+`postman/StadiumRush.postman_collection.json` plays a complete purchase through the Gateway: an administrator opens a match, a client books and pays, the ticket and its e-mail arrive, then the ticket is checked at the entrance. It also covers a refused card, a slow bank and forbidden requests.
+
+1. Start the application with `docker compose -f compose.local.yaml up -d`.
+2. In Postman, choose **Import** and select the file.
+3. Open the **StadiumRush** collection and click **Run**. The requests can also be sent one by one, from top to bottom.
+
+The addresses and test accounts are in the **Variables** tab of the collection. Set `baseUrl` to `http://localhost:8080` with `compose.yaml`. Each run adds one stadium and one match, and closes its sales at the end. The slow bank request takes 5 seconds.
+
+Without Postman: `npx newman run postman/StadiumRush.postman_collection.json`.

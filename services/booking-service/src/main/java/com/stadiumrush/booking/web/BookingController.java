@@ -6,6 +6,10 @@ import com.stadiumrush.booking.domain.BookingStatus;
 import com.stadiumrush.booking.web.BookingDtos.BookingResponse;
 import com.stadiumrush.booking.web.BookingDtos.CreateBookingRequest;
 import com.stadiumrush.booking.web.BookingDtos.PayBookingRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
+@Tag(name = "Réservations")
 @RestController
 @RequestMapping("/bookings")
 public class BookingController {
@@ -33,13 +38,16 @@ public class BookingController {
         this.bookingService = bookingService;
     }
 
-    // Créer une réservation (bloque la place 5 minutes via seat-service)
+    @Operation(summary = "Réserver une place, bloquée 5 minutes",
+            description = "Rôle CLIENT. Le montant est fixé par le serveur.")
+    @ApiResponse(responseCode = "201", description = "Place bloquée 5 minutes")
+    @ApiResponse(responseCode = "409", description = "Place déjà prise ou ventes fermées")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public BookingResponse create(
             @Valid @RequestBody CreateBookingRequest request,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyHeader,
-            @RequestHeader(value = "X-User-Id", required = false) String devUserId,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Id", required = false) String devUserId,
             Authentication authentication) {
         String key = idempotencyHeader != null && !idempotencyHeader.isBlank()
                 ? idempotencyHeader
@@ -49,10 +57,10 @@ public class BookingController {
                 request.matchId(), request.seatId(), customerId, key));
     }
 
-    // Lister les réservations du client connecté
+    @Operation(summary = "Lister les réservations du client connecté")
     @GetMapping("/me")
     public List<BookingResponse> myBookings(
-            @RequestHeader(value = "X-User-Id", required = false) String devUserId,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Id", required = false) String devUserId,
             Authentication authentication) {
         String customerId = resolveCustomerId(authentication, devUserId);
         return bookingService.listCustomerBookings(customerId).stream()
@@ -60,22 +68,27 @@ public class BookingController {
                 .toList();
     }
 
-    // Consulter le détail d'une réservation (propriétaire ou ADMIN)
+    @Operation(summary = "Consulter le détail d'une réservation", description = "Le propriétaire ou le rôle ADMIN.")
     @GetMapping("/{id}")
     public BookingResponse get(
             @PathVariable UUID id,
-            @RequestHeader(value = "X-User-Id", required = false) String devUserId,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Id", required = false) String devUserId,
             Authentication authentication) {
         return BookingResponse.from(bookingService.getBooking(
                 id, resolveCustomerId(authentication, devUserId), isAdmin(authentication)));
     }
 
-    // Lancer le paiement d'une réservation encore valide
+    @Operation(summary = "Payer une réservation encore valide",
+            description = "Rôle CLIENT. Scénarios de test : SUCCESS, REFUSED, SLOW, FAILURE.")
+    @ApiResponse(responseCode = "200", description = "Réservation confirmée")
+    @ApiResponse(responseCode = "402", description = "Paiement refusé, place libérée")
+    @ApiResponse(responseCode = "409", description = "La réservation ne peut plus être payée")
+    @ApiResponse(responseCode = "503", description = "Paiement trop lent ou en panne : à vérifier ou à réessayer")
     @PostMapping("/{id}/pay")
     public ResponseEntity<BookingResponse> pay(
             @PathVariable UUID id,
             @RequestBody(required = false) PayBookingRequest request,
-            @RequestHeader(value = "X-User-Id", required = false) String devUserId,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Id", required = false) String devUserId,
             Authentication authentication) {
         String scenario = request != null ? request.scenario() : null;
         Booking booking = bookingService.payBooking(
@@ -90,11 +103,12 @@ public class BookingController {
         return ResponseEntity.ok(response);
     }
 
-    // Annuler une réservation en attente et libérer la place
+    @Operation(summary = "Annuler une réservation en attente et libérer la place",
+            description = "Le propriétaire ou le rôle ADMIN.")
     @PostMapping("/{id}/cancel")
     public BookingResponse cancel(
             @PathVariable UUID id,
-            @RequestHeader(value = "X-User-Id", required = false) String devUserId,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Id", required = false) String devUserId,
             Authentication authentication) {
         return BookingResponse.from(bookingService.cancelBooking(
                 id, resolveCustomerId(authentication, devUserId), isAdmin(authentication)));

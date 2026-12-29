@@ -3,6 +3,8 @@ package com.stadiumrush.match.web;
 import com.stadiumrush.match.domain.StadiumService;
 import com.stadiumrush.match.web.StadiumDtos.CreateStadiumRequest;
 import com.stadiumrush.match.web.StadiumDtos.StadiumResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 // API des stades (réservée à l'ADMIN)
+@Tag(name = "Stades")
 @RestController
 @RequestMapping("/stadiums")
 public class StadiumController {
@@ -25,7 +28,7 @@ public class StadiumController {
         this.service = service;
     }
 
-    // Les stades avec leurs sections
+    @Operation(summary = "Les stades avec leurs sections", description = "Rôle ADMIN.")
     @GetMapping
     public List<StadiumResponse> list() {
         return service.list().stream()
@@ -33,7 +36,7 @@ public class StadiumController {
                 .toList();
     }
 
-    // Créer un stade et ses sections
+    @Operation(summary = "Créer un stade et ses sections", description = "Rôle ADMIN.")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public StadiumResponse create(@Valid @RequestBody CreateStadiumRequest request) {

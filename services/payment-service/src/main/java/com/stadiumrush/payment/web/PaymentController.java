@@ -6,6 +6,10 @@ import com.stadiumrush.payment.domain.SimulationScenario;
 import com.stadiumrush.payment.web.PaymentDtos.ChargeRequest;
 import com.stadiumrush.payment.web.PaymentDtos.ChargeResponse;
 import com.stadiumrush.payment.web.PaymentDtos.PaymentResponse;
+import io.swagger.v3.oas.annotations.Hidden;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.UUID;
 
+@Tag(name = "Paiements")
 @RestController
 @RequestMapping("/payments")
 public class PaymentController {
@@ -35,6 +40,7 @@ public class PaymentController {
 
     // Appelé par booking-service, qui fixe le montant. Cet endpoint ne passe pas par le Gateway.
     // Un refus répond 200 (booking-service lit le statut) ; une panne répond 503 pour son circuit breaker.
+    @Hidden
     @PostMapping("/charge")
     public ResponseEntity<ChargeResponse> charge(
             @Valid @RequestBody ChargeRequest request,
@@ -51,30 +57,31 @@ public class PaymentController {
         return ResponseEntity.status(status).body(ChargeResponse.from(payment));
     }
 
-    // Paiements du client connecté
+    @Operation(summary = "Lister les paiements du client connecté")
     @GetMapping("/me")
     public List<PaymentResponse> myPayments(
-            @RequestHeader(value = "X-User-Id", required = false) String devUserId,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Id", required = false) String devUserId,
             Authentication authentication) {
         return paymentService.listByCustomer(resolveCustomerId(authentication, devUserId)).stream()
                 .map(PaymentResponse::from)
                 .toList();
     }
 
-    // Résultat d'un paiement (propriétaire ou ADMIN)
+    @Operation(summary = "Consulter le résultat d'un paiement", description = "Le propriétaire ou le rôle ADMIN.")
     @GetMapping("/{id}")
     public PaymentResponse get(
             @PathVariable UUID id,
-            @RequestHeader(value = "X-User-Id", required = false) String devUserId,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Id", required = false) String devUserId,
             Authentication authentication) {
         return PaymentResponse.from(paymentService.get(
                 id, resolveCustomerId(authentication, devUserId), isAdmin(authentication)));
     }
 
+    @Operation(summary = "Consulter le paiement d'une réservation", description = "Le propriétaire ou le rôle ADMIN.")
     @GetMapping("/reservation/{reservationId}")
     public PaymentResponse getByReservation(
             @PathVariable UUID reservationId,
-            @RequestHeader(value = "X-User-Id", required = false) String devUserId,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Id", required = false) String devUserId,
             Authentication authentication) {
         return PaymentResponse.from(paymentService.getByReservation(
                 reservationId, resolveCustomerId(authentication, devUserId), isAdmin(authentication)));

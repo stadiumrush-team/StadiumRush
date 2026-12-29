@@ -32,6 +32,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // Documentation Swagger : ouverte à tout le monde
+                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         // Endpoints internes inter-services : clé partagée obligatoire
                         .requestMatchers("/internal/**").access(internalApiKey.required())
                         // Réserver et payer : un client, jamais un administrateur, même s'il a aussi le rôle CLIENT

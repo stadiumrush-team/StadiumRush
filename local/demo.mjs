@@ -39,7 +39,12 @@ await call('PUT', R, admin, {
 // L'administrateur gère les comptes depuis le site
 await call('POST', `${R}/roles/ADMIN/composites`, admin,
   [await managementRole('view-users'), await managementRole('manage-users')]);
-await allowAdminApi(await clientNamed('stadiumrush-frontend'));
+const frontend = await clientNamed('stadiumrush-frontend');
+await allowAdminApi(frontend);
+// Le bouton « Authorize » de Swagger demande un jeton depuis l'adresse de la Gateway
+await call('PUT', `${R}/clients/${frontend.id}`, admin, {
+  ...frontend, webOrigins: [...new Set([...frontend.webOrigins, `http://localhost:${process.env.SR_PORT_API ?? 18080}`])],
+});
 
 // Le compte technique de notification-service
 if (!await clientNamed('notification-service')) {

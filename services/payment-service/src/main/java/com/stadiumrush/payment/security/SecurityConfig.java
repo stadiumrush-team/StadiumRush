@@ -28,6 +28,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // Documentation Swagger : ouverte à tout le monde
+                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         // Appelé par booking-service, qui fixe le montant : clé partagée obligatoire
                         .requestMatchers(HttpMethod.POST, "/payments/charge").access(internalApiKey.required())
                         .requestMatchers("/payments/admin/**").hasRole("ADMIN")

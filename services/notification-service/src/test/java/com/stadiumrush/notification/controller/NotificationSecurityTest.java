@@ -53,6 +53,16 @@ class NotificationSecurityTest {
         notifications.register(new TicketIssued("karim", "SR-2"));
     }
 
+    // The documentation needs no token
+    @Test
+    void swaggerIsPublic() throws Exception {
+        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.info.title").value("Notification Service"))
+                .andExpect(jsonPath("$.paths['/notifications/me']").exists());
+    }
+
     @Test
     void customersOnlySeeTheirOwnEmails() throws Exception {
         mvc.perform(get("/notifications/me")).andExpect(status().isUnauthorized());

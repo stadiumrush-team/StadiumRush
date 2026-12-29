@@ -6,6 +6,7 @@ import com.stadiumrush.booking.domain.BookingStatus;
 import com.stadiumrush.booking.web.BookingDtos.BookingResponse;
 import com.stadiumrush.booking.web.BookingDtos.ConfirmBookingRequest;
 import com.stadiumrush.booking.web.BookingDtos.FailBookingRequest;
+import io.swagger.v3.oas.annotations.Hidden;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.UUID;
 
 // Appelé par les autres services (Match, Payment, Ticket). Ces endpoints ne passent pas par le Gateway.
+@Hidden
 @RestController
 @RequestMapping("/internal/bookings")
 public class InternalBookingController {

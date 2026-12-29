@@ -46,3 +46,56 @@ spring:
                 - Path=/users/**
               filters:
                 - RewritePath=/users/?(?<rest>.*), /admin/realms/stadiumrush/users/$\{rest}
+            # Documentation Swagger de chaque service, réunie sur http://localhost:8080/swagger-ui.html
+            - id: match-docs
+              uri: lb://match-service
+              predicates:
+                - Path=/docs/match-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: seat-docs
+              uri: lb://seat-service
+              predicates:
+                - Path=/docs/seat-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: booking-docs
+              uri: lb://booking-service
+              predicates:
+                - Path=/docs/booking-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: payment-docs
+              uri: lb://payment-service
+              predicates:
+                - Path=/docs/payment-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: ticket-docs
+              uri: lb://ticket-service
+              predicates:
+                - Path=/docs/ticket-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: notification-docs
+              uri: ${NOTIFICATION_URL:http://localhost:8086}
+              predicates:
+                - Path=/docs/notification-service
+              filters:
+                - SetPath=/v3/api-docs
+
+springdoc:
+  swagger-ui:
+    urls:
+      - name: Match Service
+        url: /docs/match-service
+      - name: Seat Service
+        url: /docs/seat-service
+      - name: Booking Service
+        url: /docs/booking-service
+      - name: Payment Service
+        url: /docs/payment-service
+      - name: Ticket Service
+        url: /docs/ticket-service
+      - name: Notification Service
+        url: /docs/notification-service

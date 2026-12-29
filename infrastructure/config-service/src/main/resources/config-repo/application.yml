@@ -9,3 +9,15 @@ internal:
   # Clé partagée entre les services pour les endpoints internes (/internal/** et /payments/charge).
   # La valeur par défaut ne sert qu'en développement : définir INTERNAL_API_KEY ailleurs.
   api-key: ${INTERNAL_API_KEY:stadiumrush-internal-dev}
+
+# Documentation des API. SWAGGER_ENABLED=false la désactive sur la Gateway et sur tous les services.
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+    operations-sorter: alpha
+    # Garder le jeton quand on passe d'un service à l'autre
+    persist-authorization: true
+    oauth:
+      client-id: stadiumrush-frontend

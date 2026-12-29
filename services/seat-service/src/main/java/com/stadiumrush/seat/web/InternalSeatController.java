@@ -4,6 +4,7 @@ import com.stadiumrush.seat.domain.SeatService;
 import com.stadiumrush.seat.web.SeatDtos.LockSeatRequest;
 import com.stadiumrush.seat.web.SeatDtos.ReservationRequest;
 import com.stadiumrush.seat.web.SeatDtos.SeatDetailResponse;
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 // Appelé par les autres services (Booking, Ticket). Ces endpoints ne passent pas par le Gateway.
+@Hidden
 @RestController
 @RequestMapping("/internal/seats")
 public class InternalSeatController {

@@ -6,6 +6,9 @@ import com.stadiumrush.seat.web.SeatDtos.OccupancyResponse;
 import com.stadiumrush.seat.web.SeatDtos.PrepareSeatsRequest;
 import com.stadiumrush.seat.web.SeatDtos.PrepareSeatsResponse;
 import com.stadiumrush.seat.web.SeatDtos.SeatPlanResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
@@ -17,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Places")
 @RestController
 @RequestMapping("/seats")
 public class SeatController {
@@ -31,7 +35,8 @@ public class SeatController {
 
     // ===== Client =====
 
-    // Consulter le plan d'un match : sections, places numérotées et état de chaque place
+    @Operation(summary = "Consulter le plan d'un match : sections, places numérotées et état de chaque place")
+    @SecurityRequirements
     // Pour actualiser le plan, le client rappelle cet endpoint
     @GetMapping("/matches/{matchId}")
     public SeatPlanResponse plan(@PathVariable Long matchId) {
@@ -40,7 +45,8 @@ public class SeatController {
 
     // ===== Administrateur =====
 
-    // Préparer les places d'un match
+    @Operation(summary = "Préparer les places d'un match",
+            description = "Rôle ADMIN. Fait automatiquement à la création du match quand Kafka est activé.")
     @PostMapping("/matches/{matchId}/prepare")
     @ResponseStatus(HttpStatus.CREATED)
     public PrepareSeatsResponse prepare(@PathVariable Long matchId, @Valid @RequestBody PrepareSeatsRequest request) {
@@ -50,7 +56,8 @@ public class SeatController {
         return new PrepareSeatsResponse(matchId, created);
     }
 
-    // Consulter l'occupation d'un match : places disponibles, bloquées et vendues
+    @Operation(summary = "Consulter l'occupation d'un match : places disponibles, bloquées et vendues",
+            description = "Rôle ADMIN.")
     @GetMapping("/matches/{matchId}/occupancy")
     public OccupancyResponse occupancy(@PathVariable Long matchId) {
         return OccupancyResponse.from(matchId, service.getOccupancy(matchId));
