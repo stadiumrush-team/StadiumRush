@@ -11,6 +11,7 @@ import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.TimeoutException;
 
 // Implémentation REST du PaymentClient protégée par Circuit Breaker Resilience4j
 @Component
@@ -47,10 +48,10 @@ public class RestPaymentClient implements PaymentClient {
                 throwable -> {
                     log.warn("Paiement indisponible pour la réservation {} : {}",
                             request.reservationId(), throwable.getMessage());
-                    return new PaymentResult(
-                            PaymentOutcome.UNAVAILABLE,
-                            null,
-                            "Le service de paiement est temporairement indisponible. Vous pouvez réessayer tant que votre blocage est actif.");
+                    // Sans réponse à temps, le paiement a pu aboutir : il est à vérifier, pas refusé
+                    return new PaymentResult(PaymentOutcome.UNAVAILABLE, null, throwable instanceof TimeoutException
+                            ? "La banque n'a pas encore répondu : votre paiement est à vérifier. Ne payez pas une seconde fois."
+                            : "Le service de paiement est temporairement indisponible. Vous pouvez réessayer tant que votre blocage est actif.");
                 });
     }
 

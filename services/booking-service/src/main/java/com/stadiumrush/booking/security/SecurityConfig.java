@@ -3,6 +3,10 @@ package com.stadiumrush.booking.security;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
@@ -10,6 +14,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
 import java.util.Collection;
 import java.util.List;
@@ -29,8 +34,12 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Endpoints internes inter-services : clé partagée obligatoire
                         .requestMatchers("/internal/**").access(internalApiKey.required())
-                        // Supporte CLIENT (realm Keycloak) et FAN (cahier des charges), plus ADMIN
-                        .requestMatchers("/bookings/**").hasAnyRole("CLIENT", "FAN", "ADMIN")
+                        // Réserver et payer : un client, jamais un administrateur, même s'il a aussi le rôle CLIENT
+                        .requestMatchers(HttpMethod.POST, "/bookings", "/bookings/*/pay").access(clientOnly())
+                        // Toutes les réservations et les ventes : seulement ADMIN
+                        .requestMatchers("/bookings/admin/**").hasRole("ADMIN")
+                        // Consulter ou annuler : le client pour les siennes, ou un administrateur
+                        .requestMatchers("/bookings/**").hasAnyRole("CLIENT", "ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
@@ -45,6 +54,12 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
         return http.build();
+    }
+
+    private static AuthorizationManager<RequestAuthorizationContext> clientOnly() {
+        return AuthorizationManagers.allOf(
+                AuthorityAuthorizationManager.hasRole("CLIENT"),
+                AuthorizationManagers.not(AuthorityAuthorizationManager.hasRole("ADMIN")));
     }
 
     private JwtAuthenticationConverter jwtAuthenticationConverter() {

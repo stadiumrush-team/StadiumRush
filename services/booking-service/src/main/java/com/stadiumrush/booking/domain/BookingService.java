@@ -15,19 +15,29 @@ import com.stadiumrush.booking.domain.BookingExceptions.BookingAccessDeniedExcep
 import com.stadiumrush.booking.domain.BookingExceptions.BookingConflictException;
 import com.stadiumrush.booking.domain.BookingExceptions.BookingNotFoundException;
 import com.stadiumrush.booking.domain.BookingExceptions.ExternalServiceUnavailableException;
+import com.stadiumrush.booking.domain.BookingRepository.StatusTotal;
 import com.stadiumrush.booking.messaging.BookingEventPublisher;
 import feign.FeignException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Example;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
 
 @Service
@@ -40,17 +50,20 @@ public class BookingService {
     private final MatchServiceClient matchServiceClient;
     private final PaymentClient paymentClient;
     private final ObjectProvider<BookingEventPublisher> publisher;
+    private final TransactionOperations transaction;
 
     public BookingService(BookingRepository bookingRepository,
                           SeatServiceClient seatServiceClient,
                           MatchServiceClient matchServiceClient,
                           PaymentClient paymentClient,
-                          ObjectProvider<BookingEventPublisher> publisher) {
+                          ObjectProvider<BookingEventPublisher> publisher,
+                          TransactionOperations transaction) {
         this.bookingRepository = bookingRepository;
         this.seatServiceClient = seatServiceClient;
         this.matchServiceClient = matchServiceClient;
         this.paymentClient = paymentClient;
         this.publisher = publisher;
+        this.transaction = transaction;
     }
 
     // F04 : créer une réservation et bloquer la place 5 minutes via seat-service
@@ -132,6 +145,42 @@ public class BookingService {
         return findById(bookingId);
     }
 
+    // Toutes les réservations d'un match, pour le rapport de ventes de match-service
+    @Transactional(readOnly = true)
+    public List<Booking> getInternalBookingsByMatch(Long matchId) {
+        return bookingRepository.findByMatchId(matchId);
+    }
+
+    // Vue ADMIN : les réservations les plus récentes d'abord, filtrées par match et par état si demandé
+    @Transactional(readOnly = true)
+    public Page<Booking> searchBookings(Long matchId, BookingStatus status, int page, int size) {
+        Booking filter = new Booking();
+        filter.setMatchId(matchId);
+        filter.setStatus(status);
+        return bookingRepository.findAll(Example.of(filter),
+                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
+    }
+
+    // Vue ADMIN : les ventes par match. Seules les réservations confirmées comptent dans la recette (F09).
+    @Transactional(readOnly = true)
+    public List<MatchSales> summarizeSales() {
+        Map<Long, Map<BookingStatus, Long>> counts = new TreeMap<>();
+        Map<Long, BigDecimal> revenue = new HashMap<>();
+        for (StatusTotal total : bookingRepository.totalsByMatchAndStatus()) {
+            counts.computeIfAbsent(total.getMatchId(), id -> new EnumMap<>(BookingStatus.class))
+                    .put(total.getStatus(), total.getCount());
+            if (total.getStatus() == BookingStatus.CONFIRMED) {
+                revenue.put(total.getMatchId(), total.getAmount());
+            }
+        }
+        return counts.entrySet().stream()
+                .map(e -> new MatchSales(e.getKey(), revenue.getOrDefault(e.getKey(), BigDecimal.ZERO), e.getValue()))
+                .toList();
+    }
+
+    public record MatchSales(Long matchId, BigDecimal revenue, Map<BookingStatus, Long> counts) {
+    }
+
     // F05 + F06 : initier le paiement (hors transaction DB pour ne pas bloquer le pool si paiement lent)
     public Booking payBooking(UUID bookingId, String customerId, boolean isAdmin, String scenario) {
         Booking booking = findById(bookingId);
@@ -149,7 +198,7 @@ public class BookingService {
                     "Cette réservation ne peut plus être payée (statut : " + booking.getStatus() + ").");
         }
         if (booking.isLockExpired(LocalDateTime.now())) {
-            markExpired(bookingId);
+            transaction.execute(tx -> markExpired(bookingId));
             throw new BookingConflictException(
                     "Le blocage de 5 minutes a expiré. La place a été libérée, veuillez recommencer.");
         }
@@ -163,9 +212,12 @@ public class BookingService {
                 booking.getCurrency(),
                 scenario));
 
+        // Appels internes à la classe : @Transactional ne s'applique pas, la transaction est donc ouverte ici
         return switch (result.outcome()) {
-            case SUCCEEDED -> confirmAfterPayment(booking.getId(), result.reference());
-            case REFUSED -> handlePaymentFailure(booking.getId(), result.reference(), result.message());
+            case SUCCEEDED -> transaction.execute(tx ->
+                    confirmAfterPayment(bookingId, result.reference()));
+            case REFUSED -> transaction.execute(tx ->
+                    handlePaymentFailure(bookingId, result.reference(), result.message()));
             case UNAVAILABLE -> throw new ExternalServiceUnavailableException(
                     result.message() != null ? result.message() : "Service de paiement temporairement indisponible");
         };
@@ -174,7 +226,7 @@ public class BookingService {
     // Confirmer une réservation après un paiement réussi (utilisé par REST et par Kafka)
     @Transactional
     public Booking confirmAfterPayment(UUID bookingId, String paymentReference) {
-        Booking booking = findById(bookingId);
+        Booking booking = findByIdForUpdate(bookingId);
         if (booking.getStatus() == BookingStatus.CONFIRMED) {
             return booking; // idempotent
         }
@@ -215,7 +267,7 @@ public class BookingService {
     @Transactional
     public Booking confirmAfterPaymentEvent(UUID bookingId, String paymentReference, BigDecimal amount,
                                             String currency) {
-        Booking booking = findById(bookingId);
+        Booking booking = findByIdForUpdate(bookingId);
         if (amount == null || booking.getAmount().compareTo(amount) != 0
                 || !booking.getCurrency().equalsIgnoreCase(currency)) {
             throw new BookingConflictException("Montant payé (" + amount + " " + currency
@@ -228,7 +280,7 @@ public class BookingService {
     // Traiter un refus de paiement : libérer immédiatement la place (F06)
     @Transactional
     public Booking handlePaymentFailure(UUID bookingId, String paymentReference, String reason) {
-        Booking booking = findById(bookingId);
+        Booking booking = findByIdForUpdate(bookingId);
         if (booking.getStatus() == BookingStatus.CONFIRMED
                 || booking.getStatus() == BookingStatus.REFUND_REQUIRED
                 || booking.getStatus() == BookingStatus.PAYMENT_FAILED) {
@@ -252,7 +304,7 @@ public class BookingService {
     // Annuler une réservation en attente et libérer immédiatement la place
     @Transactional
     public Booking cancelBooking(UUID bookingId, String customerId, boolean isAdmin) {
-        Booking booking = findById(bookingId);
+        Booking booking = findByIdForUpdate(bookingId);
         ensureAccess(booking, customerId, isAdmin);
 
         if (booking.getStatus() == BookingStatus.CANCELLED) {
@@ -264,7 +316,9 @@ public class BookingService {
         }
 
         booking.setStatus(BookingStatus.CANCELLED);
-        booking.setFailureReason("Annulée par le client");
+        booking.setFailureReason(booking.getCustomerId().equals(customerId)
+                ? "Annulée par le client"
+                : "Annulée par l'administrateur");
         Booking saved = bookingRepository.saveAndFlush(booking);
 
         releaseSeatQuietly(saved.getSeatId(), saved.getId());
@@ -275,7 +329,7 @@ public class BookingService {
     // Appelé par le listener Kafka seat-released
     @Transactional
     public boolean markExpiredFromSeatEvent(UUID reservationId) {
-        Optional<Booking> opt = bookingRepository.findById(reservationId);
+        Optional<Booking> opt = bookingRepository.findByIdForUpdate(reservationId);
         if (opt.isEmpty()) {
             return false;
         }
@@ -307,9 +361,8 @@ public class BookingService {
         return expired.size();
     }
 
-    @Transactional
-    protected Booking markExpired(UUID bookingId) {
-        Booking booking = findById(bookingId);
+    private Booking markExpired(UUID bookingId) {
+        Booking booking = findByIdForUpdate(bookingId);
         if (booking.getStatus() == BookingStatus.PENDING_PAYMENT) {
             booking.setStatus(BookingStatus.EXPIRED);
             booking.setFailureReason("Blocage expiré");
@@ -334,6 +387,12 @@ public class BookingService {
 
     private Booking findById(UUID bookingId) {
         return bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new BookingNotFoundException("Réservation introuvable : " + bookingId));
+    }
+
+    // À utiliser avant tout changement d'état : une demande simultanée attend, puis lit l'état à jour
+    private Booking findByIdForUpdate(UUID bookingId) {
+        return bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new BookingNotFoundException("Réservation introuvable : " + bookingId));
     }
 

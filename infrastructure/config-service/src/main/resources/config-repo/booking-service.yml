@@ -7,6 +7,8 @@ spring:
     username: stadiumrush
     password: ${POSTGRES_PASSWORD:stadiumrush}
   jpa:
+    # Pas de session partagée par toute la requête : l'état est relu en base après l'appel au paiement
+    open-in-view: false
     hibernate:
       ddl-auto: update
     show-sql: true
