@@ -28,6 +28,8 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // Les règles d'accès (l'ordre est important)
                 .authorizeHttpRequests(auth -> auth
+                        // Documentation Swagger : ouverte à tout le monde
+                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         // Rapports de ventes : seulement ADMIN, même en lecture
                         .requestMatchers(HttpMethod.GET, "/matches/*/sales-reports").hasRole("ADMIN")
                         // Matchs en brouillon, tarifs à compléter et stades : seulement ADMIN

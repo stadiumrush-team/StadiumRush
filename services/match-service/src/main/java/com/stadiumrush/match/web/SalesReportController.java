@@ -1,5 +1,7 @@
 package com.stadiumrush.match.web;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 
 import org.springframework.batch.core.job.Job;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.stadiumrush.match.domain.SalesReportRepository;
 
 // API des rapports de ventes (réservée à l'ADMIN)
+@Tag(name = "Rapports de ventes")
 @RestController
 public class SalesReportController {
 
@@ -30,7 +33,8 @@ public class SalesReportController {
         this.salesReportRepository = salesReportRepository;
     }
 
-    // Lance le Job : calcule un rapport pour chaque match publié
+    @Operation(summary = "Calculer un rapport de ventes pour chaque match publié",
+            description = "Rôle ADMIN. Lance le Job Spring Batch.")
     @PostMapping("/matches/sales-reports/run")
     public String run() throws Exception {
         // "time" change à chaque appel : Spring accepte de relancer le Job
@@ -41,7 +45,7 @@ public class SalesReportController {
         return "Job " + execution.getStatus();
     }
 
-    // Les rapports d'un match, du plus récent au plus ancien
+    @Operation(summary = "Les rapports d'un match, du plus récent au plus ancien", description = "Rôle ADMIN.")
     @GetMapping("/matches/{id}/sales-reports")
     public List<SalesReportResponse> list(@PathVariable Long id) {
         return salesReportRepository.findByMatchIdOrderByGeneratedAtDesc(id)

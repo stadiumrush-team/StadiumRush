@@ -9,6 +9,9 @@ import com.stadiumrush.match.web.MatchDtos.PriceRequest;
 import com.stadiumrush.match.web.MatchDtos.PriceResponse;
 import com.stadiumrush.match.web.MatchDtos.SalesPeriodRequest;
 import com.stadiumrush.match.web.MatchDtos.UpdateMatchRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+@Tag(name = "Matchs")
 @RestController
 @RequestMapping("/matches")
 public class MatchController {
@@ -34,7 +38,8 @@ public class MatchController {
 
     // ===== Client =====
 
-    // Consulter la liste des matchs publiés
+    @Operation(summary = "Consulter la liste des matchs publiés")
+    @SecurityRequirements
     @GetMapping
     public List<MatchResponse> list() {
         return service.listPublished().stream()
@@ -42,13 +47,15 @@ public class MatchController {
                 .toList();
     }
 
-    // Consulter le détail d'un match
+    @Operation(summary = "Consulter le détail d'un match")
+    @SecurityRequirements
     @GetMapping("/{id}")
     public MatchResponse detail(@PathVariable Long id) {
         return MatchResponse.from(service.getDetail(id));
     }
 
-    // Consulter les tarifs par section
+    @Operation(summary = "Consulter les tarifs par section")
+    @SecurityRequirements
     @GetMapping("/{id}/prices")
     public List<PriceResponse> prices(@PathVariable Long id) {
         return service.getPrices(id).stream()
@@ -58,7 +65,8 @@ public class MatchController {
 
     // ===== Administrateur =====
 
-    // Tous les matchs, brouillons compris, avec les sections et leurs tarifs
+    @Operation(summary = "Tous les matchs, brouillons compris, avec les sections et leurs tarifs",
+            description = "Rôle ADMIN.")
     @GetMapping("/admin")
     public List<AdminMatchResponse> listForAdmin() {
         return service.listAll().stream()
@@ -66,14 +74,15 @@ public class MatchController {
                 .toList();
     }
 
-    // Un match avec les sections de son stade et leurs tarifs
+    @Operation(summary = "Un match avec les sections de son stade et leurs tarifs", description = "Rôle ADMIN.")
     @GetMapping("/admin/{id}")
     public AdminMatchResponse detailForAdmin(@PathVariable Long id) {
         Match match = service.getDetail(id);
         return AdminMatchResponse.from(match, service.getSectionsWithPrices(match));
     }
 
-    // Créer un match
+    @Operation(summary = "Créer un match",
+            description = "Rôle ADMIN. Le match est un brouillon : il devient visible à l'ouverture des ventes.")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public MatchResponse create(@Valid @RequestBody CreateMatchRequest request) {
@@ -81,32 +90,32 @@ public class MatchController {
                 request.homeTeam(), request.awayTeam(), request.kickoff(), request.stadiumId()));
     }
 
-    // Modifier un match
+    @Operation(summary = "Modifier un match", description = "Rôle ADMIN.")
     @PutMapping("/{id}")
     public MatchResponse update(@PathVariable Long id, @Valid @RequestBody UpdateMatchRequest request) {
         return MatchResponse.from(service.updateMatch(
                 id, request.homeTeam(), request.awayTeam(), request.kickoff()));
     }
 
-    // Définir la période de vente
+    @Operation(summary = "Définir la période de vente", description = "Rôle ADMIN.")
     @PutMapping("/{id}/sales-period")
     public MatchResponse salesPeriod(@PathVariable Long id, @Valid @RequestBody SalesPeriodRequest request) {
         return MatchResponse.from(service.defineSalesPeriod(id, request.openAt(), request.closeAt()));
     }
 
-    // Ouvrir les ventes
+    @Operation(summary = "Ouvrir les ventes", description = "Rôle ADMIN.")
     @PostMapping("/{id}/open-sales")
     public MatchResponse openSales(@PathVariable Long id) {
         return MatchResponse.from(service.openSales(id));
     }
 
-    // Fermer les ventes
+    @Operation(summary = "Fermer les ventes", description = "Rôle ADMIN.")
     @PostMapping("/{id}/close-sales")
     public MatchResponse closeSales(@PathVariable Long id) {
         return MatchResponse.from(service.closeSales(id));
     }
 
-    // Définir le tarif d'une section
+    @Operation(summary = "Définir le tarif d'une section", description = "Rôle ADMIN.")
     @PutMapping("/{id}/prices")
     public PriceResponse definePrice(@PathVariable Long id, @Valid @RequestBody PriceRequest request) {
         return PriceResponse.from(service.definePrice(
