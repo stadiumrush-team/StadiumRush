@@ -36,6 +36,17 @@ class PaymentControllerTest {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     }
 
+    // La documentation se lit sans jeton et ne montre pas les adresses internes
+    @Test
+    void swaggerIsPublic() throws Exception {
+        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.info.title").value("Payment Service"))
+                .andExpect(jsonPath("$.paths['/payments/{id}']").exists())
+                .andExpect(jsonPath("$.paths['/payments/charge']").doesNotExist());
+    }
+
     // booking-service lit status, reference et message, et compte les 5xx comme des pannes
     @Test
     void chargeAnswersTheContractExpectedByBookingService() throws Exception {
