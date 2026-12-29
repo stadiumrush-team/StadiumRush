@@ -50,7 +50,7 @@ public class TicketImportScheduler {
     private void importMatch(long matchId, String token) {
         try {
             for (TicketResponse ticket : tickets.getTickets(matchId, token)) {
-                if (ticket.eligible(since) && !notifications.exists(ticket.ticketCode())) {
+                if (ticket.eligible(since) && !notifications.existsById(ticket.ticketCode())) {
                     publisher.publish(new TicketIssued(ticket.userId(), ticket.ticketCode()));
                 }
             }

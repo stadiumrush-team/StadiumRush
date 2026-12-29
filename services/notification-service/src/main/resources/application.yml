@@ -6,9 +6,10 @@ spring:
     name: notification-service
   datasource:
     url: ${NOTIFICATION_DB_URL:jdbc:h2:file:./data/notifications}
-  sql:
-    init:
-      mode: always
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
