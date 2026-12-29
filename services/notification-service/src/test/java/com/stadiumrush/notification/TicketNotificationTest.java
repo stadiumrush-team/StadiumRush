@@ -10,9 +10,12 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Message;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
-import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
+import java.time.Instant;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -20,14 +23,23 @@ import org.springframework.mail.javamail.JavaMailSender;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+@DataJpaTest(showSql = false)
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
 class TicketNotificationTest {
     private final JavaMailSender mail = mock(JavaMailSender.class);
     private final KeycloakClient recipients = mock(KeycloakClient.class);
-    private final JdbcTemplate db = new JdbcTemplate(new EmbeddedDatabaseBuilder().generateUniqueName(true)
-            .setType(EmbeddedDatabaseType.H2).addScript("schema.sql").build());
-    private final NotificationRepository repository = new NotificationRepository(db);
-    private final NotificationService notification = worker();
-    private final TicketListener listener = new TicketListener(notification);
+    @Autowired
+    private NotificationRepository repository;
+    private NotificationService notification;
+    private TicketListener listener;
+
+    @BeforeEach
+    void setUp() {
+        repository.deleteAll();
+        notification = worker();
+        listener = new TicketListener(notification);
+    }
+
     private final Message message = new Message("""
             {"userId":"user-123","ticketNumber":"SR-001"}
             """.getBytes());
@@ -41,7 +53,7 @@ class TicketNotificationTest {
         listener.onTicketIssued(message);
         notification.deliverPending();
         verifyNoInteractions(mail);
-        assertEquals(1, db.queryForObject("SELECT attempts FROM confirmations", Integer.class));
+        assertEquals(1, repository.findById("SR-001").orElseThrow().getAttempts());
     }
 
     @Test
@@ -59,12 +71,16 @@ class TicketNotificationTest {
         notification.deliverPending();
         notification.deliverPending();
         verify(mail).send(any(SimpleMailMessage.class));
-        db.update("UPDATE confirmations SET next_attempt=CURRENT_TIMESTAMP");
+        var pending = repository.findById("SR-001").orElseThrow();
+        assertTrue(pending.getNextAttempt().isAfter(Instant.now()));
+        pending.scheduleRetry(Instant.EPOCH);
+        repository.save(pending);
         worker().deliverPending();
         new TicketListener(worker()).onTicketIssued(message);
         worker().deliverPending();
         verify(mail, times(2)).send(argThat((SimpleMailMessage m) ->
                 m.getTo()[0].equals("fan@example.org") && m.getText().contains("SR-001")));
-        assertTrue(repository.exists("SR-001"));
+        assertEquals(1, repository.count());
+        assertNotNull(repository.findById("SR-001").orElseThrow().getSentAt());
     }
 }

@@ -1,7 +1,46 @@
 # Notification Service
 
-Java 21, Maven, RabbitMQ, Keycloak and SMTP. Run one instance with its own persistent H2 data directory.
+Java 21, Maven, Kafka, RabbitMQ, Keycloak and SMTP. Run one instance with its own persistent H2 data directory.
 Build this service separately from the root Maven project.
+
+## Where settings come from
+
+Start Config Server before Notification. The local `src/main/resources/application.yml`
+names this service and points to Config Server. The server returns shared settings plus
+`infrastructure/config-service/src/main/resources/config-repo/notification-service.yml`.
+Rebuild Config Server after adding this file because it packages the settings inside its JAR.
+Check `http://localhost:8888/notification-service/default` for both file names.
+
+The default address is `http://localhost:8888` for Java and `http://config-service:8888`
+inside Compose. Set `CONFIG_SERVER_URL` to override it. The Config Server must be reachable
+from the Notification network. If running it on the host with Docker Desktop, use
+`http://host.docker.internal:8888`. The optional second import loads local Docker secrets.
+Keep passwords out of Config Server. Tests disable remote configuration.
+
+## Connect purchases to email
+
+Run the team backend with its JWT security enabled. Booking must receive the buyer's
+Keycloak access token. Its customer ID must equal the user ID in the same Keycloak realm.
+A ticket displayed only by the Angular demo cannot trigger an email.
+
+| Process | Environment |
+| --- | --- |
+| Booking Service | `BOOKING_KAFKA_ENABLED=true` for automatic issue after confirmation |
+| Ticket Service | `TICKET_KAFKA_ENABLED=true` for both automatic and HTTP ticket issue |
+| Notification Service | `NOTIFICATION_KAFKA_ENABLED=true` (default) |
+| All three | `KAFKA_BOOTSTRAP_SERVERS=kafka:9092` on the same Docker network |
+
+Use an address reachable from each process. Start Kafka and RabbitMQ first.
+The team's root Compose file does not start all business services. Setting an option
+in Notification's .env cannot enable publishing in Ticket. Restart the affected services
+after changing their environment. Keep the optional HTTP scan off for this setup.
+
+Ticket publishes `ticket-issued` to Kafka. Only trusted producers should write to that topic.
+The first run of consumer group `stadiumrush-notifications` reads retained events, so use a
+fresh test topic or a local SMTP inbox for demos. Keep the delivery database between runs.
+`messaging/TicketEventListener` takes only `customerId` and `ticketCode`.
+`TicketPublisher` sends them as `userId` and `ticketNumber` to RabbitMQ and waits for confirmation.
+The email address always comes from Keycloak. For RabbitMQ alone set `NOTIFICATION_KAFKA_ENABLED=false`.
 
 ## Follow one ticket through the code
 
@@ -23,7 +62,31 @@ Open http://localhost:8086/notifications/health or change the port with `NOTIFIC
 `controller/NotificationController` returns `{"status":"UP"}` when HTTP is responding.
 This check does not test RabbitMQ, Keycloak or email delivery. Only RabbitMQ starts the confirmation flow.
 
-## Local setup
+## Run Notification with Docker Compose
+
+Run these commands inside `services/notification-service`. This Compose file starts only
+Notification. Config Server, RabbitMQ and Keycloak must already be running on the same Docker network.
+Set `NOTIFICATION_NETWORK` to that network and use the container names in the host settings.
+
+1. Copy `.env.example` to `.env` once. Fill in the RabbitMQ password and Keycloak client secret.
+   For Keycloak 26.8.2 add the default client scope `kc-admin-api` and the service account
+   role `realm-management/view-users`. Customers need a verified address.
+2. Set `SMTP_USERNAME` and `NOTIFICATION_MAIL_FROM` to your sender address.
+   Put the Gmail app password without spaces in `SMTP_PASSWORD`. Keep this local file private.
+   Git and the Docker build ignore it. Compose mounts passwords as files under `/run/secrets`.
+3. Build and start the service. The image contains the JAR built by Maven.
+
+```powershell
+mvn clean verify
+docker compose up -d --build --wait
+docker compose ps
+```
+
+After changing credentials, run `docker compose up -d --force-recreate --wait`.
+The named volume keeps delivery history between restarts. To stop Notification, use
+`docker compose down`. This setup listens to RabbitMQ. The HTTP importer is off by default.
+
+## Run directly with Maven
 
 1. Start Keycloak at http://localhost:8180 with realm `stadiumrush`. Create a confidential client
    `notification-service` with service accounts enabled. Give its service account the
@@ -48,8 +111,8 @@ Keep that directory across restarts or set `NOTIFICATION_DB_URL` to a persistent
 
 ## Getting tickets from the current team services
 
-Ticket publishes Kafka events only. This worker uses RabbitMQ only. To connect them without
-editing Ticket, enable the HTTP importer before starting the worker. It needs Match and Ticket
+If Ticket cannot publish Kafka events, the optional HTTP importer can scan tickets instead.
+Enable it before starting the worker. It needs Match and Ticket
 running, plus realm role `ADMIN` on the service account because Ticket protects its match list.
 This role grants broader access than reading tickets. Use a dedicated service account.
 Leave import disabled if you already have a RabbitMQ publisher.

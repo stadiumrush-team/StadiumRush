@@ -1,42 +1,7 @@
-server:
-  port: ${NOTIFICATION_PORT:8086}
-
 spring:
   application:
     name: notification-service
-  datasource:
-    url: ${NOTIFICATION_DB_URL:jdbc:h2:file:./data/notifications}
-  sql:
-    init:
-      mode: always
-  rabbitmq:
-    host: ${RABBITMQ_HOST:localhost}
-    port: ${RABBITMQ_PORT:5672}
-    username: ${RABBITMQ_USER:stadiumrush}
-    password: ${RABBITMQ_PASSWORD}
-    listener:
-      simple:
-        default-requeue-rejected: false
-  mail:
-    host: ${SMTP_HOST:localhost}
-    port: ${SMTP_PORT:1025}
-    username: ${SMTP_USERNAME:}
-    password: ${SMTP_PASSWORD:}
-    properties:
-      mail.smtp.auth: ${SMTP_AUTH:false}
-      mail.smtp.starttls.enable: ${SMTP_TLS:false}
-      mail.smtp.starttls.required: ${SMTP_TLS:false}
-      mail.smtp.connectiontimeout: 5000
-      mail.smtp.timeout: 5000
-      mail.smtp.writetimeout: 5000
-
-notification:
-  keycloak-url: ${KEYCLOAK_URL:http://localhost:8180}
-  realm: ${KEYCLOAK_REALM:stadiumrush}
-  client-id: ${KEYCLOAK_CLIENT_ID:notification-service}
-  client-secret: ${KEYCLOAK_CLIENT_SECRET}
-  mail-from: ${NOTIFICATION_MAIL_FROM:stadiumrush@example.invalid}
-  import-enabled: ${TICKET_IMPORT_ENABLED:false}
-  import-since: ${TICKET_IMPORT_SINCE:}
-  matches-url: ${MATCH_SERVICE_URL:http://localhost:8081}
-  tickets-url: ${TICKET_SERVICE_URL:http://localhost:8085}
+  config:
+    import:
+      - "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+      - "optional:configtree:/run/secrets/"

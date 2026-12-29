@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -24,33 +25,47 @@ public class NotificationService {
     }
 
     public void register(TicketIssued ticket) {
-        repository.saveIfNew(ticket.ticketNumber(), ticket.userId());
+        if (repository.existsById(ticket.ticketNumber())) {
+            return;
+        }
+
+        try {
+            repository.saveAndFlush(new Notification(ticket.ticketNumber(), ticket.userId()));
+        } catch (DataIntegrityViolationException conflict) {
+            // Another listener may have saved this ticket between the check and the insert.
+            if (!repository.existsById(ticket.ticketNumber())) {
+                throw conflict;
+            }
+        }
     }
 
     public void deliverPending() {
-        for (Notification notification : repository.findDue()) {
+        var pending = repository.findTop25BySentAtIsNullAndNextAttemptLessThanEqualOrderByNextAttemptAsc(Instant.now());
+        for (Notification notification : pending) {
             deliver(notification);
         }
     }
 
     private void deliver(Notification notification) {
         try {
-            Optional<String> address = recipients.emailFor(notification.userId());
+            Optional<String> address = recipients.emailFor(notification.getUserId());
             if (address.isEmpty()) {
                 retryLater(notification, "No verified email");
                 return;
             }
-            emails.sendConfirmation(address.get(), notification.ticketNumber());
+            emails.sendConfirmation(address.get(), notification.getTicketNumber());
         } catch (RuntimeException failure) {
             retryLater(notification, failure.getClass().getSimpleName());
             return;
         }
-        repository.markSent(notification.ticketNumber());
+        notification.markSent();
+        repository.save(notification);
     }
 
     private void retryLater(Notification notification, String reason) {
-        long delay = retryDelaySeconds(notification.attempts());
-        repository.scheduleRetry(notification.ticketNumber(), Instant.now().plusSeconds(delay));
+        long delay = retryDelaySeconds(notification.getAttempts());
+        notification.scheduleRetry(Instant.now().plusSeconds(delay));
+        repository.save(notification);
         log.warn("Retrying confirmation in {} seconds ({})", delay, reason);
     }
 
