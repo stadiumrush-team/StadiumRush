@@ -1,3 +1,5 @@
+import { StatusLabel } from '../shared/status-label.component';
+
 export type BookingStatus =
   | 'PENDING_PAYMENT'
   | 'CONFIRMED'
@@ -6,19 +8,7 @@ export type BookingStatus =
   | 'CANCELLED'
   | 'REFUND_REQUIRED';
 
-export type PaymentScenario = 'SUCCESS' | 'REFUSED' | 'SLOW' | 'FAILURE';
-
-export interface CreateBookingRequest {
-  matchId: number;
-  seatId: number;
-  idempotencyKey?: string;
-}
-
-export interface PayBookingRequest {
-  scenario?: PaymentScenario;
-}
-
-export interface BookingResponse {
+export interface Booking {
   id: string;
   matchId: number;
   seatId: number;
@@ -28,60 +18,32 @@ export interface BookingResponse {
   amount: number;
   currency: string;
   status: BookingStatus;
-  lockExpiresAt: string | null;
+  /** Temps restant calculé par le serveur : l'horloge du navigateur n'intervient pas. */
   remainingSeconds: number;
-  serverTime: string;
   paymentReference: string | null;
   failureReason: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
-export interface ProblemDetail {
-  title?: string;
-  status?: number;
-  detail?: string;
+export interface BookingPage {
+  items: Booking[];
+  total: number;
+  page: number;
+  pages: number;
 }
 
-export const BOOKING_STATUS_META: Record<
-  BookingStatus,
-  { label: string; badgeClass: string; alertClass: string }
-> = {
-  PENDING_PAYMENT: {
-    label: 'En attente de paiement',
-    badgeClass: 'text-bg-warning',
-    alertClass: 'alert-warning',
-  },
-  CONFIRMED: {
-    label: 'Confirmée',
-    badgeClass: 'text-bg-success',
-    alertClass: 'alert-success',
-  },
-  PAYMENT_FAILED: {
-    label: 'Paiement refusé',
-    badgeClass: 'text-bg-danger',
-    alertClass: 'alert-danger',
-  },
-  EXPIRED: {
-    label: 'Expirée',
-    badgeClass: 'text-bg-secondary',
-    alertClass: 'alert-secondary',
-  },
-  CANCELLED: {
-    label: 'Annulée',
-    badgeClass: 'text-bg-secondary',
-    alertClass: 'alert-secondary',
-  },
-  REFUND_REQUIRED: {
-    label: 'Remboursement requis',
-    badgeClass: 'text-bg-info',
-    alertClass: 'alert-info',
-  },
+export interface MatchSales {
+  matchId: number;
+  revenue: number;
+  counts: Partial<Record<BookingStatus, number>>;
+}
+
+export const BOOKING_LABELS: Record<BookingStatus, StatusLabel> = {
+  PENDING_PAYMENT: { text: 'À payer', tone: 'wait' },
+  CONFIRMED: { text: 'Confirmée', tone: 'ok' },
+  PAYMENT_FAILED: { text: 'Paiement refusé', tone: 'bad' },
+  EXPIRED: { text: 'Expirée', tone: 'off' },
+  CANCELLED: { text: 'Annulée', tone: 'off' },
+  REFUND_REQUIRED: { text: 'Remboursée', tone: 'bad' },
 };
-
-export function formatCountdown(seconds: number): string {
-  const safe = Math.max(0, Math.floor(seconds));
-  const mins = Math.floor(safe / 60);
-  const secs = safe % 60;
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}

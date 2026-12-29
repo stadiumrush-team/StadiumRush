@@ -1,0 +1,125 @@
+<section class="page">
+  <a class="back-link" routerLink="/mes-reservations">Mes réservations</a>
+
+  @if (loadError(); as message) {
+    <h1>Réservation indisponible</h1>
+    <div class="notice notice-bad" role="alert">
+      {{ message }}
+      <button type="button" class="btn btn-quiet btn-sm" (click)="load()">Réessayer</button>
+    </div>
+  } @else if (booking(); as current) {
+    @if (stage()) {
+      <ol class="stages" aria-label="Étapes de l’achat">
+        <li class="is-done">Place</li>
+        <li [class.is-done]="stage() > 2" [class.is-current]="stage() === 2">Paiement</li>
+        <li [class.is-current]="stage() === 3">Confirmation</li>
+      </ol>
+    }
+
+    <div class="checkout">
+      <div class="checkout-main">
+        @switch (current.status) {
+          @case ('PENDING_PAYMENT') {
+            @if (paying() || verifying()) {
+              <div class="verifying" role="status">
+                <span class="spinner" aria-hidden="true"></span>
+                @if (verifying()) {
+                  <h1>Votre paiement est en cours de vérification</h1>
+                  <p class="lead-text">La banque n’a pas encore répondu. Ne payez pas une seconde fois : cette page se met à jour toute seule, et vous ne serez débité qu’une fois.</p>
+                } @else {
+                  <h1>Paiement en cours</h1>
+                  <p class="lead-text">Nous attendons la réponse de la banque. Gardez cette page ouverte.</p>
+                }
+              </div>
+            } @else {
+              <h1>Vérifiez et payez</h1>
+              @if (remaining() > 0) {
+                <p class="countdown" [class.is-short]="remaining() <= 60">
+                  <strong>{{ countdown() }}</strong> pour payer. Ensuite, la place sera libérée.
+                </p>
+              } @else {
+                <p class="countdown is-short" role="alert">Le délai de 5 minutes est dépassé, la place est en train d’être libérée.</p>
+              }
+
+              <form class="pay-form" [formGroup]="form" (ngSubmit)="pay()">
+                <fieldset>
+                  <legend>Carte de test</legend>
+                  <p class="hint">Le paiement est simulé. Aucune vraie carte n’est demandée ni enregistrée.</p>
+                  @for (card of cards; track card.id) {
+                    <label class="option">
+                      <input type="radio" formControlName="card" [value]="card.id">
+                      <span><strong>{{ card.name }}</strong><small>{{ card.detail }}</small></span>
+                    </label>
+                  }
+                </fieldset>
+                <label class="accept">
+                  <input type="checkbox" formControlName="accepted">
+                  <span>J’ai vérifié le match, la place et le montant.</span>
+                </label>
+                @if (form.controls.accepted.touched && form.controls.accepted.invalid) {
+                  <p class="field-error" role="alert">Cochez cette case pour confirmer votre commande.</p>
+                }
+                @if (payError(); as message) { <div class="notice notice-bad" role="alert">{{ message }}</div> }
+                <div class="actions">
+                  <button type="submit" class="btn btn-primary btn-lg" [disabled]="remaining() === 0">Payer {{ current.amount | money: current.currency }}</button>
+                  <button type="button" class="btn btn-quiet" (click)="cancel()">Annuler la réservation</button>
+                </div>
+              </form>
+            }
+          }
+          @case ('CONFIRMED') {
+            <div class="confirmed">
+              <h1>C’est confirmé, la place est à vous</h1>
+              <p class="lead-text">Votre paiement de {{ current.amount | money: current.currency }} est accepté.</p>
+            </div>
+            @if (ticket(); as item) {
+              <app-ticket-pass [ticket]="item" />
+              <div class="actions"><a class="btn btn-primary" routerLink="/mes-billets">Voir et imprimer mes billets</a></div>
+            } @else {
+              <p class="loading" role="status">Votre billet est en cours d’émission…</p>
+            }
+          }
+          @case ('PAYMENT_FAILED') {
+            <h1>La banque a refusé le paiement</h1>
+            <p class="lead-text">Rien n’a été débité et la place a été libérée. Vous pouvez la reprendre si elle est encore libre.</p>
+          }
+          @case ('EXPIRED') {
+            <h1>Le délai de paiement est dépassé</h1>
+            <p class="lead-text">La place n’était gardée que 5 minutes. Rien n’a été débité.</p>
+          }
+          @case ('CANCELLED') {
+            <h1>Cette réservation est annulée</h1>
+            <p class="lead-text">{{ current.failureReason }}. La place est de nouveau en vente et rien n’a été débité.</p>
+          }
+          @case ('REFUND_REQUIRED') {
+            <h1>Le paiement est arrivé trop tard</h1>
+            <p class="lead-text">
+              La place n’était plus réservée quand la banque a répondu.
+              {{ payment()?.status === 'REFUNDED' ? 'Le montant vous a été remboursé.' : 'Le montant va vous être remboursé automatiquement.' }}
+            </p>
+          }
+        }
+        @if (!stage()) {
+          <a class="btn btn-primary" [routerLink]="['/matchs', current.matchId]">Choisir une autre place</a>
+        }
+      </div>
+
+      <aside class="summary" aria-labelledby="summary-title">
+        <h2 id="summary-title">Récapitulatif</h2>
+        @if (match(); as item) {
+          <p class="summary-match">{{ matchName(item) }}</p>
+          <p>{{ item.kickoff | date: "EEEE d MMMM yyyy 'à' HH:mm" }}<br>{{ item.stadiumName }}, {{ item.city }}</p>
+        }
+        <dl class="facts">
+          <div><dt>Place</dt><dd>{{ current.seatLabel }}</dd></div>
+          <div><dt>Au nom de</dt><dd>{{ auth.user()?.displayName }}</dd></div>
+          <div><dt>Total</dt><dd class="facts-total">{{ current.amount | money: current.currency }}</dd></div>
+        </dl>
+        <h2>Suivi</h2>
+        <app-booking-tracking [booking]="current" [payment]="payment()" [ticket]="ticket()" [delivery]="delivery()" />
+      </aside>
+    </div>
+  } @else {
+    <p class="loading" role="status">Chargement de votre réservation…</p>
+  }
+</section>

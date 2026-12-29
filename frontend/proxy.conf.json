@@ -9,12 +9,32 @@
     "secure": false,
     "changeOrigin": true
   },
+  "/notifications": {
+    "target": "http://localhost:8080",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/payments": {
+    "target": "http://localhost:8080",
+    "secure": false,
+    "changeOrigin": true
+  },
   "/seats": {
     "target": "http://localhost:8080",
     "secure": false,
     "changeOrigin": true
   },
+  "/stadiums": {
+    "target": "http://localhost:8080",
+    "secure": false,
+    "changeOrigin": true
+  },
   "/tickets": {
+    "target": "http://localhost:8080",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/users": {
     "target": "http://localhost:8080",
     "secure": false,
     "changeOrigin": true

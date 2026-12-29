@@ -62,6 +62,22 @@ Open http://localhost:8086/notifications/health or change the port with `NOTIFIC
 `controller/NotificationController` returns `{"status":"UP"}` when HTTP is responding.
 This check does not test RabbitMQ, Keycloak or email delivery. Only RabbitMQ starts the confirmation flow.
 
+## HTTP endpoints
+
+The Gateway routes `/notifications/**` here (`NOTIFICATION_URL`, default http://localhost:8086).
+Every endpoint except the health check needs a Keycloak token. `KEYCLOAK_ISSUER_URI` is the realm
+address found in the tokens, `KEYCLOAK_URL` the address this service uses to reach Keycloak.
+
+| Request | Role | Result |
+|---|---|---|
+| `GET /notifications/me` | `CLIENT` or `ADMIN` | Delivery state of the caller's own ticket emails |
+| `GET /notifications/admin` | `ADMIN` | The 200 most recent deliveries with their last error |
+| `GET /notifications/admin/{ticketNumber}/attempts` | `ADMIN` | Every attempt with its time and error |
+| `POST /notifications/admin/{ticketNumber}/retry` | `ADMIN` | 202 and a new attempt within seconds, or 409 if already sent |
+
+A delivery is `PENDING` before its first attempt, `SENT` once the mail server accepted it and
+`FAILED` while retries continue. The error is `NO_VERIFIED_EMAIL` or the name of the exception.
+
 ## Run Notification with Docker Compose
 
 Run these commands inside `services/notification-service`. This Compose file starts only

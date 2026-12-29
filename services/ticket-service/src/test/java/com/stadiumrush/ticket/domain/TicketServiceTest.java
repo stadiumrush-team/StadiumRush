@@ -2,6 +2,7 @@ package com.stadiumrush.ticket.domain;
 
 import com.stadiumrush.ticket.domain.TicketExceptions.TicketAccessDeniedException;
 import com.stadiumrush.ticket.domain.TicketExceptions.TicketAlreadyUsedException;
+import com.stadiumrush.ticket.domain.TicketExceptions.WrongMatchException;
 import com.stadiumrush.ticket.domain.TicketService.IssueCommand;
 import com.stadiumrush.ticket.domain.TicketService.IssueResult;
 import org.junit.jupiter.api.Test;
@@ -68,6 +69,16 @@ class TicketServiceTest {
 
         assertThrows(TicketAlreadyUsedException.class,
                 () -> service.validate(issued.ticket().getTicketCode()));
+    }
+
+    @Test
+    void refusesATicketOfAnotherMatchWithoutUsingIt() {
+        Ticket ticket = service.issue(new IssueCommand(
+                UUID.randomUUID(), 2L, 105L, "client-2", "A", null, null, "A16",
+                "Raja", "Wydad", "Stade Mohammed V", null, new BigDecimal("150.00"), "MAD")).ticket();
+
+        assertThrows(WrongMatchException.class, () -> service.validate(ticket.getQrCode(), 3L));
+        assertEquals(TicketStatus.USED, service.validate(ticket.getQrCode(), 2L).getStatus());
     }
 
     @Test

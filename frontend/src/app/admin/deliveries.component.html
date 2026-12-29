@@ -1,0 +1,64 @@
+<div class="page-head">
+  <h1 id="deliveries-title">E-mails de confirmation</h1>
+  <button type="button" class="btn btn-quiet" [disabled]="deliveries.isLoading()" (click)="deliveries.reload()">Actualiser</button>
+</div>
+<p class="lead-text">Un e-mail part pour chaque billet émis. En cas d’échec, l’envoi est retenté automatiquement, et le billet reste valable.</p>
+
+<div class="tabs" role="group" aria-label="Filtrer les e-mails">
+  @for (item of filters; track item.name) {
+    <button type="button" [attr.aria-pressed]="filter() === item.status" [class.is-active]="filter() === item.status" (click)="filter.set(item.status)">{{ item.name }}</button>
+  }
+</div>
+
+@if (deliveries.error()) {
+  <div class="notice notice-bad" role="alert">
+    Le service des e-mails ne répond pas pour le moment.
+    <button type="button" class="btn btn-quiet btn-sm" (click)="deliveries.reload()">Réessayer</button>
+  </div>
+} @else if (!deliveries.hasValue()) {
+  <p class="loading" role="status">Chargement des envois…</p>
+} @else {
+  <div class="table-wrap">
+    <table class="data-table" aria-labelledby="deliveries-title">
+      <thead><tr><th>Billet</th><th>Client</th><th>État</th><th>Date</th><th class="num">Essais</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        @for (item of shown(); track item.ticketNumber) {
+          <tr [class.is-selected]="item.ticketNumber === openTicket()">
+            <th scope="row">{{ item.ticketNumber }}</th>
+            <td data-label="Client"><app-customer-name [userId]="item.userId" /></td>
+            <td data-label="État">
+              <app-status-label [status]="labels[item.status]" />
+              @if (item.lastError) { <small>{{ errorText(item.lastError) }}</small> }
+            </td>
+            <td data-label="Date">
+              @if (item.sentAt) { {{ item.sentAt | date: 'd MMM, HH:mm' }} }
+              @else { Prochain essai à {{ item.nextAttemptAt | date: 'HH:mm' }} }
+            </td>
+            <td data-label="Essais" class="num">{{ item.attempts }}</td>
+            <td class="cell-action">
+              @if (item.status !== 'SENT') { <button type="button" class="btn btn-secondary btn-sm" (click)="retry(item)">Relancer</button> }
+              <button type="button" class="btn btn-quiet btn-sm" [attr.aria-expanded]="item.ticketNumber === openTicket()" (click)="toggle(item.ticketNumber)">Historique</button>
+            </td>
+          </tr>
+          @if (item.ticketNumber === openTicket()) {
+            <tr class="row-detail">
+              <td colspan="6">
+                <ul class="attempts">
+                  @for (attempt of attempts.value(); track $index) {
+                    <li>
+                      <time>{{ attempt.attemptedAt | date: "d MMM 'à' HH:mm:ss" }}</time>
+                      <app-status-label [status]="attempt.error ? labels.FAILED : labels.SENT" />
+                      @if (attempt.error) { <span class="hint">{{ errorText(attempt.error) }}</span> }
+                    </li>
+                  } @empty { <li>{{ attempts.isLoading() ? 'Chargement…' : 'Aucun essai enregistré.' }}</li> }
+                </ul>
+              </td>
+            </tr>
+          }
+        } @empty {
+          <tr><td colspan="6">Aucun e-mail dans cette catégorie.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

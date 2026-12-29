@@ -27,9 +27,9 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/tickets/validate/**").hasAnyRole("STEWARD", "ADMIN")
+                        .requestMatchers("/tickets/validate/**").hasRole("ADMIN")
                         .requestMatchers("/tickets/match/**").hasRole("ADMIN")
-                        .requestMatchers("/tickets/**").hasAnyRole("CLIENT", "FAN", "ADMIN", "STEWARD")
+                        .requestMatchers("/tickets/**").hasAnyRole("CLIENT", "ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));

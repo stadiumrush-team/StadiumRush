@@ -1,33 +1,16 @@
+import { StatusLabel } from '../shared/status-label.component';
+
 export type TicketStatus = 'VALID' | 'USED' | 'CANCELLED';
 
-export interface IssueTicketRequest {
-  reservationId: string;
-  matchId: number;
-  seatId?: number;
-  userId?: string;
-  sectionCode?: string;
-  rowLabel?: string;
-  number?: number;
-  seatLabel?: string;
-  homeTeam?: string;
-  awayTeam?: string;
-  stadiumName?: string;
-  kickoff?: string | null;
-  price?: number | null;
-  currency?: string | null;
-}
-
-export interface TicketResponse {
+export interface Ticket {
   id: string;
   ticketCode: string;
   reservationId: string;
   matchId: number;
-  seatId: number | null;
   userId: string;
   sectionCode: string;
-  rowLabel: string | null;
-  number: number | null;
   seatLabel: string;
+  /** Texte contenu dans le QR code, lu à l'entrée du stade. */
   qrCode: string;
   status: TicketStatus;
   issuedAt: string;
@@ -41,11 +24,8 @@ export interface TicketResponse {
   currency: string | null;
 }
 
-export const TICKET_STATUS_META: Record<
-  TicketStatus,
-  { label: string; badgeClass: string }
-> = {
-  VALID: { label: 'Valide', badgeClass: 'text-bg-success' },
-  USED: { label: 'Utilisé', badgeClass: 'text-bg-secondary' },
-  CANCELLED: { label: 'Annulé', badgeClass: 'text-bg-danger' },
+export const TICKET_LABELS: Record<TicketStatus, StatusLabel> = {
+  VALID: { text: 'Valide', tone: 'ok' },
+  USED: { text: 'Déjà utilisé', tone: 'off' },
+  CANCELLED: { text: 'Annulé', tone: 'bad' },
 };

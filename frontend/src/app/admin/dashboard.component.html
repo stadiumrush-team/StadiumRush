@@ -1,0 +1,73 @@
+<div class="page-head">
+  <h1>Tableau de bord</h1>
+  <a class="btn btn-primary" routerLink="/admin/matchs/nouveau">Créer un match</a>
+</div>
+
+@if (data.error()) {
+  <div class="notice notice-bad" role="alert">
+    Les matchs ne se chargent pas. L’état des services ci-dessous indique lequel ne répond pas.
+    <button type="button" class="btn btn-quiet btn-sm" (click)="data.reload()">Réessayer</button>
+  </div>
+} @else if (!data.hasValue()) {
+  <p class="loading" role="status">Chargement des ventes…</p>
+} @else {
+  @let total = totals();
+  @if (!total.sales) {
+    <div class="notice notice-wait" role="status">Le service des réservations ne répond pas : les ventes ne peuvent pas être affichées pour le moment.</div>
+  }
+  @if (!total.places) {
+    <div class="notice notice-wait" role="status">Le service des places ne répond pas : l’occupation ne peut pas être affichée pour le moment.</div>
+  }
+  <dl class="tiles">
+    <div><dt>Ventes confirmées</dt><dd>@if (total.sales; as sales) { {{ sales.revenue | money }} } @else { <small>Indisponible</small> }</dd></div>
+    <div><dt>Places vendues</dt><dd>@if (total.places; as places) { {{ places.sold }} <small>sur {{ places.seats }}, soit {{ places.rate | percent: '1.0-1' }}</small> } @else { <small>Indisponible</small> }</dd></div>
+    <div><dt>En attente de paiement</dt><dd>@if (total.sales; as sales) { {{ sales.pending }} } @else { <small>Indisponible</small> }</dd></div>
+    <div><dt>Refusées, expirées ou annulées</dt><dd>@if (total.sales; as sales) { {{ sales.lost }} } @else { <small>Indisponible</small> }</dd></div>
+  </dl>
+
+  @if (tasks().length) {
+    <h2 class="section-title">À faire</h2>
+    <ul class="tasks">
+      @for (task of tasks(); track task.text) { <li><a [routerLink]="task.link">{{ task.text }}</a></li> }
+    </ul>
+  }
+
+  <div class="page-head">
+    <h2 id="sales-title">Ventes par match</h2>
+    <ul class="seat-legend" aria-label="Légende">
+      <li><span class="key key-sold" aria-hidden="true"></span>Vendues</li>
+      <li><span class="key key-locked" aria-hidden="true"></span>Réservées pour l’instant</li>
+      <li><span class="key key-free" aria-hidden="true"></span>Libres</li>
+    </ul>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table" aria-labelledby="sales-title">
+      <thead>
+        <tr><th>Match</th><th>Ventes</th><th class="col-wide">Occupation</th><th class="num">Vendues</th><th class="num">Réservées</th><th class="num">Libres</th><th class="num">Montant</th></tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.item.match.id) {
+          <tr>
+            <th scope="row">
+              <a [routerLink]="['/admin/matchs', row.item.match.id]">{{ matchName(row.item.match) }}</a>
+              <small>{{ row.item.match.kickoff | date: "d MMM yyyy, HH:mm" }}</small>
+            </th>
+            <td data-label="Ventes"><app-status-label [status]="row.sale" /></td>
+            <td data-label="Occupation">
+              @if (row.seats || !row.item.seatsPrepared) { <app-occupancy-bar [occupancy]="row.seats" /> }
+              @else { <span class="hint">Indisponible</span> }
+            </td>
+            <td data-label="Vendues" class="num">{{ row.seats?.sold }}</td>
+            <td data-label="Réservées" class="num">{{ row.seats?.locked }}</td>
+            <td data-label="Libres" class="num">{{ row.seats?.available }}</td>
+            <td data-label="Montant" class="num">@if (row.revenue !== null) { {{ row.revenue | money }} }</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="7">Aucun match. <a routerLink="/admin/matchs/nouveau">Créez le premier</a>.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+<section class="admin-section"><app-service-status /></section>

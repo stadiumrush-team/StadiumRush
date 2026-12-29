@@ -50,6 +50,7 @@ services:
       CONFIG_SERVER_URL: http://config-service:8888
       SERVICE_HOSTNAME: api-gateway
       EUREKA_URL: http://discovery-service:8761/eureka/
+      KEYCLOAK_URL: http://keycloak:8180
     depends_on:
       config-service:
         condition: service_healthy
@@ -57,6 +58,28 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8080:8080"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start-dev", "--http-port=8180", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # L'adresse écrite dans les jetons, la même vue du navigateur et du Gateway
+      KC_HOSTNAME: http://localhost:8180
+      SMTP_HOST: mail
+    volumes:
+      - ./infrastructure/keycloak/stadiumrush-realm.json:/opt/keycloak/data/import/stadiumrush-realm.json:ro
+      - ./infrastructure/keycloak/themes/stadiumrush:/opt/keycloak/themes/stadiumrush:ro
+    ports:
+      - "127.0.0.1:8180:8180"
+
+  # Boîte de réception de test : les e-mails se lisent sur http://localhost:8025
+  mail:
+    image: mailhog/mailhog
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 
   # ticket-service:
   #   image: ticket-service:local

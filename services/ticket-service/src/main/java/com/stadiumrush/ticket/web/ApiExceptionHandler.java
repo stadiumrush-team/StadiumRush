@@ -5,6 +5,7 @@ import com.stadiumrush.ticket.domain.TicketExceptions.BookingServiceUnavailableE
 import com.stadiumrush.ticket.domain.TicketExceptions.TicketAccessDeniedException;
 import com.stadiumrush.ticket.domain.TicketExceptions.TicketAlreadyUsedException;
 import com.stadiumrush.ticket.domain.TicketExceptions.TicketNotFoundException;
+import com.stadiumrush.ticket.domain.TicketExceptions.WrongMatchException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -21,6 +22,11 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(TicketAlreadyUsedException.class)
     public ProblemDetail handleAlreadyUsed(TicketAlreadyUsedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(WrongMatchException.class)
+    public ProblemDetail handleWrongMatch(WrongMatchException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 

@@ -3,6 +3,8 @@ package com.stadiumrush.notification;
 import com.stadiumrush.notification.client.KeycloakClient;
 
 import com.stadiumrush.notification.messaging.TicketListener;
+import com.stadiumrush.notification.model.DeliveryStatus;
+import com.stadiumrush.notification.repository.DeliveryAttemptRepository;
 import com.stadiumrush.notification.repository.NotificationRepository;
 import com.stadiumrush.notification.service.EmailService;
 import com.stadiumrush.notification.service.NotificationService;
@@ -30,12 +32,15 @@ class TicketNotificationTest {
     private final KeycloakClient recipients = mock(KeycloakClient.class);
     @Autowired
     private NotificationRepository repository;
+    @Autowired
+    private DeliveryAttemptRepository attempts;
     private NotificationService notification;
     private TicketListener listener;
 
     @BeforeEach
     void setUp() {
         repository.deleteAll();
+        attempts.deleteAll();
         notification = worker();
         listener = new TicketListener(notification);
     }
@@ -45,7 +50,8 @@ class TicketNotificationTest {
             """.getBytes());
 
     private NotificationService worker() {
-        return new NotificationService(repository, recipients, new EmailService(mail, "sender@example.invalid"));
+        return new NotificationService(repository, attempts, recipients,
+                new EmailService(mail, "sender@example.invalid", "http://localhost:4200"));
     }
 
     @Test
@@ -54,6 +60,25 @@ class TicketNotificationTest {
         notification.deliverPending();
         verifyNoInteractions(mail);
         assertEquals(1, repository.findById("SR-001").orElseThrow().getAttempts());
+    }
+
+    @Test
+    void keepsTheHistoryAndRetriesOnRequest() {
+        when(recipients.emailFor("user-123")).thenReturn(Optional.empty(), Optional.of("fan@example.org"));
+        listener.onTicketIssued(message);
+        assertEquals(DeliveryStatus.PENDING, notification.history().getFirst().getStatus());
+
+        notification.deliverPending();
+        assertEquals(DeliveryStatus.FAILED, notification.history().getFirst().getStatus());
+        assertEquals("NO_VERIFIED_EMAIL", notification.history().getFirst().getLastError());
+
+        assertTrue(notification.retryNow("SR-001"));
+        notification.deliverPending();
+        assertEquals(DeliveryStatus.SENT, notification.historyOf("user-123").getFirst().getStatus());
+        assertEquals(2, notification.attempts("SR-001").size());
+        assertNull(notification.attempts("SR-001").getFirst().getError());
+        assertFalse(notification.retryNow("SR-001"));
+        assertTrue(notification.historyOf("someone-else").isEmpty());
     }
 
     @Test

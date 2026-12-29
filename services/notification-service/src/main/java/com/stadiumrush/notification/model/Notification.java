@@ -29,6 +29,9 @@ public class Notification implements Persistable<String> {
     @Column(name = "sent_at")
     private Instant sentAt;
 
+    @Column(name = "last_error", length = 100)
+    private String lastError;
+
     // A ticket already has an ID when it arrives. Insert it without overwriting an earlier delivery.
     @Transient
     private boolean newNotification = true;
@@ -76,6 +79,21 @@ public class Notification implements Persistable<String> {
 
     public Instant getSentAt() {
         return sentAt;
+    }
+
+    public String getLastError() {
+        return lastError;
+    }
+
+    public DeliveryStatus getStatus() {
+        if (sentAt != null) {
+            return DeliveryStatus.SENT;
+        }
+        return attempts > 0 ? DeliveryStatus.FAILED : DeliveryStatus.PENDING;
+    }
+
+    public void setLastError(String lastError) {
+        this.lastError = lastError;
     }
 
     public void scheduleRetry(Instant time) {

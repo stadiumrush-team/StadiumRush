@@ -12,6 +12,9 @@ spring:
     show-sql: true
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      # Au premier démarrage, lire aussi les messages seats-prepared déjà publiés
+      auto-offset-reset: earliest
   security:
     oauth2:
       resourceserver:
@@ -21,3 +24,8 @@ spring:
   batch:
     job:
       enabled: false
+
+match:
+  kafka:
+    # Lecture de seats-prepared, désactivée par défaut comme dans les autres services
+    enabled: ${MATCH_KAFKA_ENABLED:false}

@@ -13,11 +13,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
-// Appelé par les autres services (Payment, Ticket). Ces endpoints ne passent pas par le Gateway.
+// Appelé par les autres services (Match, Payment, Ticket). Ces endpoints ne passent pas par le Gateway.
 @RestController
 @RequestMapping("/internal/bookings")
 public class InternalBookingController {
@@ -26,6 +28,13 @@ public class InternalBookingController {
 
     public InternalBookingController(BookingService bookingService) {
         this.bookingService = bookingService;
+    }
+
+    @GetMapping
+    public List<BookingResponse> listByMatch(@RequestParam Long matchId) {
+        return bookingService.getInternalBookingsByMatch(matchId).stream()
+                .map(BookingResponse::from)
+                .toList();
     }
 
     @GetMapping("/{id}")

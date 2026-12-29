@@ -7,6 +7,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -63,14 +66,27 @@ public class MatchService {
             throw new IllegalArgumentException("La date d'ouverture doit être avant la date de fermeture");
         }
         Match match = getDetail(matchId);
+        if (closeAt.isAfter(match.getKickoff())) {
+            throw new IllegalStateException("Les ventes doivent fermer avant le coup d'envoi");
+        }
         match.setSalesOpenAt(openAt);
         match.setSalesCloseAt(closeAt);
         return matchRepository.save(match);
     }
 
-    // Ouvrir les ventes
+    // Ouvrir les ventes : la période et le tarif de chaque section doivent être définis avant
     public Match openSales(Long matchId) {
         Match match = getDetail(matchId);
+        if (match.getSalesOpenAt() == null || match.getSalesCloseAt() == null) {
+            throw new IllegalStateException("Définissez la période de vente avant d'ouvrir les ventes");
+        }
+        List<String> unpriced = getSectionsWithPrices(match).stream()
+                .filter(s -> s.price() == null)
+                .map(s -> s.section().getCode())
+                .toList();
+        if (!unpriced.isEmpty()) {
+            throw new IllegalStateException("Tarif manquant pour la section " + String.join(", ", unpriced));
+        }
         match.openSales();
         return matchRepository.save(match);
     }
@@ -80,6 +96,11 @@ public class MatchService {
         Match match = getDetail(matchId);
         match.closeSales();
         return matchRepository.save(match);
+    }
+
+    // Le Seat Service a créé les places du match. Renvoie false si le match n'existe pas
+    public boolean markSeatsPrepared(Long matchId) {
+        return matchRepository.markSeatsPrepared(matchId) > 0;
     }
 
     // Définir les tarifs par section
@@ -102,6 +123,25 @@ public class MatchService {
     @Transactional(readOnly = true)
     public List<Match> listPublished() {
         return matchRepository.findByStatusNot(MatchStatus.DRAFT);
+    }
+
+    // Tous les matchs, brouillons compris (administrateur)
+    @Transactional(readOnly = true)
+    public List<Match> listAll() {
+        return matchRepository.findAllByOrderByKickoffAsc();
+    }
+
+    // Les sections du stade avec le tarif du match, vide tant qu'il n'est pas défini
+    @Transactional(readOnly = true)
+    public List<PricedSection> getSectionsWithPrices(Match match) {
+        Map<Long, SectionPrice> prices = sectionPriceRepository.findByMatchId(match.getId()).stream()
+                .collect(Collectors.toMap(p -> p.getSection().getId(), Function.identity()));
+        return sectionRepository.findByStadiumIdOrderByCodeAsc(match.getStadium().getId()).stream()
+                .map(section -> new PricedSection(section, prices.get(section.getId())))
+                .toList();
+    }
+
+    public record PricedSection(Section section, SectionPrice price) {
     }
 
     // Consulter le détail d'un match

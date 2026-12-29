@@ -1,0 +1,215 @@
+# Lance tout StadiumRush sur un PC de développement. Il suffit d'avoir Docker Desktop.
+#   docker compose -f compose.local.yaml up -d
+# Tous les conteneurs partagent le réseau de "net" : chaque service trouve donc les autres sur localhost.
+name: stadiumrush-local
+
+x-java: &java
+  image: eclipse-temurin:21-jre
+  network_mode: "service:net"
+  volumes: ["jars:/jars:ro"]
+x-java-env: &java-env
+  # Même heure que le navigateur : les dates des matchs et des ventes sont saisies en heure marocaine
+  JAVA_TOOL_OPTIONS: "-Xmx256m -Duser.timezone=Africa/Casablanca"
+  # Les services se trouvent en quelques secondes au lieu de 30 à 60
+  EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: "3"
+  EUREKA_SERVER_RESPONSECACHEUPDATEINTERVALMS: "2000"
+  SPRING_CLOUD_LOADBALANCER_CACHE_TTL: "3s"
+x-needs: &needs
+  discovery: { condition: service_healthy }
+  postgres: { condition: service_healthy }
+  kafka: { condition: service_healthy }
+  keycloak: { condition: service_healthy }
+
+services:
+  net:
+    image: alpine:3
+    command: ["sleep", "infinity"]
+    init: true
+    ports:
+      - "127.0.0.1:4200:4200" # site
+      - "127.0.0.1:${SR_PORT_API:-18080}:8080" # Gateway, sur 18080 car 8080 est souvent pris (Jenkins)
+      - "127.0.0.1:8761:8761" # Eureka
+      - "127.0.0.1:8180:8180" # Keycloak
+      - "127.0.0.1:8025:8025" # e-mails de test
+
+  # Compile le projet, seulement si le code Java a changé, sans rien écrire dans le dossier du dépôt
+  build:
+    image: maven:3.9.16-eclipse-temurin-21
+    volumes: [".:/src:ro", "jars:/jars", "maven:/root/.m2"]
+    command:
+      - bash
+      - -ec
+      - |
+        cd /src
+        version=$$(find pom.xml infrastructure services -type f -not -path '*/target/*' | grep -E '[.](java|xml|yml|properties)$$' | sort | xargs -d '\n' cat | sha256sum)
+        if [ "$$(cat /jars/version 2>/dev/null)" = "$$version" ]; then echo "Déjà compilé"; exit 0; fi
+        travail=$$(mktemp -d); cp -r pom.xml infrastructure services "$$travail"; cd "$$travail"
+        # Ce qui est déjà téléchargé est gardé : on réessaie si la connexion coupe
+        compile() {
+          for essai in 1 2 3 4 5 6 7 8; do
+            mvn -B -ntp -DskipTests "$$@" package && return 0
+            echo "Essai $$essai interrompu, nouvelle tentative"; sleep 10
+          done
+          return 1
+        }
+        compile
+        compile -f services/notification-service/pom.xml
+        copie() { cp "$$1" "/jars/$$2.nouveau"; mv "/jars/$$2.nouveau" "/jars/$$2"; }
+        for s in config-service discovery-service api-gateway; do copie infrastructure/$$s/target/$$s.jar $$s.jar; done
+        for s in match seat booking payment ticket notification; do
+          copie "$$(ls services/$$s-service/target/$$s-service*.jar | head -1)" $$s-service.jar
+        done
+        echo "$$version" > /jars/version
+
+  npm:
+    image: node:22-slim
+    working_dir: /app
+    volumes: ["./frontend:/src:ro", "site:/app"]
+    command:
+      - sh
+      - -c
+      - |
+        cp /src/package*.json .
+        cmp -s package-lock.json .installed && exit 0
+        # Le cache reste dans le volume : chaque essai reprend là où le précédent s'est arrêté
+        for essai in 1 2 3 4 5 6 7 8; do
+          npm ci --no-audit --no-fund --cache /app/.npm-cache --prefer-offline --maxsockets 4 --fetch-retries 5 && cp package-lock.json .installed && exit 0
+          echo "Essai $$essai interrompu, nouvelle tentative"; sleep 10
+        done
+        exit 1
+
+  postgres:
+    image: postgres:17.12
+    network_mode: "service:net"
+    environment: { POSTGRES_USER: stadiumrush, POSTGRES_PASSWORD: stadiumrush }
+    volumes: ["postgres:/var/lib/postgresql/data", "./local/bases.sql:/docker-entrypoint-initdb.d/bases.sql:ro"]
+    healthcheck: { test: ["CMD", "psql", "-h", "127.0.0.1", "-U", "stadiumrush", "-d", "ticket_db", "-c", "select 1"], interval: 3s, retries: 40 }
+
+  kafka:
+    image: apache/kafka:4.2.2
+    network_mode: "service:net"
+    environment: { KAFKA_HEAP_OPTS: "-Xmx384m" }
+    healthcheck: { test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"], interval: 5s, timeout: 15s, retries: 40 }
+
+  rabbitmq:
+    image: rabbitmq:4.2-management
+    network_mode: "service:net"
+    environment: { RABBITMQ_DEFAULT_USER: stadiumrush, RABBITMQ_DEFAULT_PASS: stadiumrush }
+    healthcheck: { test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"], interval: 5s, timeout: 10s, retries: 40 }
+
+  mail:
+    image: mailhog/mailhog
+    network_mode: "service:net"
+
+  keycloak:
+    image: keycloak/keycloak:26.8.4
+    network_mode: "service:net"
+    command: ["start-dev", "--http-port=8180", "--import-realm"]
+    environment: { KC_BOOTSTRAP_ADMIN_USERNAME: admin, KC_BOOTSTRAP_ADMIN_PASSWORD: admin }
+    volumes:
+      - ./infrastructure/keycloak/stadiumrush-realm.json:/opt/keycloak/data/import/stadiumrush-realm.json:ro
+      - ./infrastructure/keycloak/themes/stadiumrush:/opt/keycloak/themes/stadiumrush:ro
+    healthcheck: { test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8180; printf 'GET /realms/stadiumrush HTTP/1.0\\r\\n\\r\\n' >&3; head -1 <&3 | grep -q 200"], interval: 5s, timeout: 10s, retries: 60 }
+
+  config:
+    <<: *java
+    command: ["java", "-jar", "/jars/config-service.jar"]
+    environment: *java-env
+    depends_on:
+      net: { condition: service_started }
+      build: { condition: service_completed_successfully }
+    healthcheck: { test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8888"], interval: 3s, retries: 60 }
+
+  discovery:
+    <<: *java
+    command: ["java", "-jar", "/jars/discovery-service.jar"]
+    environment: *java-env
+    depends_on: { config: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8761"], interval: 3s, retries: 60 }
+
+  gateway:
+    <<: *java
+    command: ["java", "-jar", "/jars/api-gateway.jar"]
+    environment: *java-env
+    depends_on: { discovery: { condition: service_healthy } }
+
+  match:
+    <<: *java
+    command: ["java", "-jar", "/jars/match-service.jar"]
+    environment: { <<: *java-env, MATCH_KAFKA_ENABLED: "true" }
+    depends_on: *needs
+
+  # La sécurité est active : il faut se connecter pour réserver
+  seat:
+    <<: *java
+    command: ["java", "-jar", "/jars/seat-service.jar"]
+    environment: { <<: *java-env, SEAT_KAFKA_ENABLED: "true" }
+    depends_on: *needs
+
+  booking:
+    <<: *java
+    command: ["java", "-jar", "/jars/booking-service.jar"]
+    environment: { <<: *java-env, BOOKING_KAFKA_ENABLED: "true" }
+    depends_on: *needs
+
+  payment:
+    <<: *java
+    command: ["java", "-jar", "/jars/payment-service.jar"]
+    environment: { <<: *java-env, PAYMENT_KAFKA_ENABLED: "true" }
+    depends_on: *needs
+
+  ticket:
+    <<: *java
+    command: ["java", "-jar", "/jars/ticket-service.jar"]
+    environment: { <<: *java-env, TICKET_KAFKA_ENABLED: "true" }
+    depends_on: *needs
+
+  # Règle Keycloak, puis crée par l'API des stades et des matchs de démonstration
+  demo:
+    image: node:22-slim
+    network_mode: "service:net"
+    volumes: ["./local/demo.mjs:/demo.mjs:ro"]
+    command: ["node", "/demo.mjs"]
+    depends_on:
+      gateway: { condition: service_started }
+      match: { condition: service_started }
+      seat: { condition: service_started }
+
+  notification:
+    <<: *java
+    command: ["java", "-jar", "/jars/notification-service.jar"]
+    volumes: ["jars:/jars:ro", "notifications:/data"]
+    environment:
+      <<: *java-env
+      RABBITMQ_PASSWORD: stadiumrush
+      KEYCLOAK_CLIENT_SECRET: local-seulement
+      NOTIFICATION_DB_URL: "jdbc:h2:file:/data/notifications"
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      demo: { condition: service_completed_successfully }
+
+  # Site Angular. Après une modification du code : docker compose -f compose.local.yaml restart site
+  site:
+    image: node:22-slim
+    network_mode: "service:net"
+    working_dir: /app
+    volumes:
+      - site:/app
+      - ./frontend/src:/app/src:ro
+      - ./frontend/public:/app/public:ro
+      - ./frontend/angular.json:/src/angular.json:ro
+      - ./local/site.mjs:/site.mjs:ro
+      - ./frontend/tsconfig.json:/app/tsconfig.json:ro
+      - ./frontend/proxy.conf.json:/app/proxy.conf.json:ro
+    environment: { NG_CLI_ANALYTICS: "false" }
+    command: ["sh", "-ec", "node /site.mjs && exec node_modules/.bin/ng serve --host 0.0.0.0"]
+    depends_on:
+      npm: { condition: service_completed_successfully }
+      net: { condition: service_started }
+
+volumes:
+  jars:
+  maven:
+  site:
+  postgres:
+  notifications:

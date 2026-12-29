@@ -22,7 +22,8 @@ public final class TicketDtos {
             String userId) {
     }
 
-    public record ValidateTicketRequest(@NotBlank String code) {
+    // matchId est facultatif : s'il est donné, seul un billet de ce match est accepté
+    public record ValidateTicketRequest(@NotBlank String code, Long matchId) {
     }
 
     public record TicketResponse(

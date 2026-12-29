@@ -3,10 +3,12 @@ package com.stadiumrush.booking.web;
 import com.stadiumrush.booking.domain.Booking;
 import com.stadiumrush.booking.domain.BookingStatus;
 import jakarta.validation.constraints.NotNull;
+import org.springframework.data.domain.Page;
 
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 public final class BookingDtos {
@@ -35,6 +37,22 @@ public final class BookingDtos {
     public record FailBookingRequest(
             String paymentReference,
             String reason) {
+    }
+
+    // Vue ADMIN : une page de réservations
+    public record BookingPageResponse(
+            List<BookingResponse> items,
+            long total,
+            int page,
+            int pages) {
+
+        public static BookingPageResponse from(Page<Booking> page) {
+            return new BookingPageResponse(
+                    page.getContent().stream().map(BookingResponse::from).toList(),
+                    page.getTotalElements(),
+                    page.getNumber(),
+                    page.getTotalPages());
+        }
     }
 
     // Représentation d'une réservation retournée par l'API (avec temps restant calculé côté serveur)

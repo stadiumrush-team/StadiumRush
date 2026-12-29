@@ -17,6 +17,13 @@ public final class TicketExceptions {
         }
     }
 
+    // Billet valide, mais présenté à l'entrée d'un autre match
+    public static class WrongMatchException extends RuntimeException {
+        public WrongMatchException(String message) {
+            super(message);
+        }
+    }
+
     // La réservation n'est pas confirmée : aucun billet ne peut être émis
     public static class BookingNotConfirmedException extends RuntimeException {
         public BookingNotConfirmedException(String message) {

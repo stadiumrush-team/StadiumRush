@@ -21,6 +21,7 @@ import feign.RequestTemplate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -67,7 +68,8 @@ class BookingServiceTest {
         when(repository.saveAndFlush(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
         when(repository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        service = new BookingService(repository, seatClient, matchClient, paymentClient, provider);
+        service = new BookingService(repository, seatClient, matchClient, paymentClient, provider,
+                TransactionOperations.withoutTransaction());
     }
 
     private void stubOpenMatchAndPrice(Long matchId, String sectionCode, BigDecimal price, String currency) {
@@ -104,6 +106,7 @@ class BookingServiceTest {
         b.setStatus(BookingStatus.PENDING_PAYMENT);
         b.setLockExpiresAt(expiresAt);
         when(repository.findById(b.getId())).thenReturn(Optional.of(b));
+        when(repository.findByIdForUpdate(b.getId())).thenReturn(Optional.of(b));
         return b;
     }
 
